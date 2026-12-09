@@ -13,6 +13,6 @@ bin-release/
 *.ipa
 *.apk
 
-# Project files, i.e. `.project`, `.actionScriptProperties` and `.flexProperties`
-# should NOT be excluded as they contain compiler settings and other important
-# information for Eclipse / Flash Builder.
+# plan for the project. 
+# write down all the bit information in excel file and attach that here. 
+# create a draft that has all the visiual element for the dashboard. 
