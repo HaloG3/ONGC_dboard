@@ -1,19 +1,5 @@
-# Build and Release Folders
-bin-debug/
-bin-release/
-[Oo]bj/
-[Bb]in/
-
-# Other files and folders
-.settings/
-
-# Executables
-*.swf
-*.air
-*.ipa
-*.apk
-
-# plan for the project. 
-# write down all the bit information in excel file and attach that here. 
-# create a draft that has all the visiual element for the dashboard. 
-# change data in readme file and excel file when uploading new 
+.DS_Store
+.env
+.env.*
+node_modules/
+.wrangler/

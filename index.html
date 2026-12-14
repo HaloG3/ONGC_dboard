@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111820">
+    <meta name="description" content="Read-only drilling bit inventory and rig location dashboard for ONGC Ankleshwar Asset.">
+    <title>Drill Bit Tracker | ONGC Ankleshwar</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="admin.html" aria-label="Open ONGC admin login">
+        <span class="brand-mark" aria-hidden="true">ONGC</span>
+        <span class="brand-copy">
+          <strong>DRILL BIT TRACKER</strong>
+          <span>ANKLESHWAR ASSET</span>
+        </span>
+      </a>
+      <div class="topbar-right">
+        <span class="live-indicator" aria-live="polite">
+          <span class="live-dot" id="connection-dot"></span>
+          <span id="connection-label">Connecting to inventory</span>
+        </span>
+        <button class="refresh-button" id="refresh-button" type="button" aria-label="Refresh inventory">
+          <span aria-hidden="true">↻</span>
+          <span>Refresh</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="page-heading" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">FIELD EQUIPMENT / INVENTORY</p>
+          <h1 id="page-title">Drill bit inventory</h1>
+          <p class="page-subtitle">Find a bit, check its condition, and see its current rig or holder.</p>
+        </div>
+        <p class="updated-label">LAST UPDATED <strong id="updated-at">—</strong></p>
+      </section>
+
+      <section class="notice" id="data-notice" role="status" hidden></section>
+
+      <section class="summary-grid" aria-label="Inventory summary">
+        <article class="summary-card">
+          <span class="summary-label">TOTAL BITS</span>
+          <strong class="summary-value" id="total-count">—</strong>
+          <span class="summary-note">in this inventory</span>
+        </article>
+        <article class="summary-card">
+          <span class="summary-label">ON RIG</span>
+          <strong class="summary-value" id="on-rig-count">—</strong>
+          <span class="summary-note">with a recorded location</span>
+        </article>
+        <article class="summary-card">
+          <span class="summary-label">DULL GAUGE ALERTS</span>
+          <strong class="summary-value" id="alert-count">—</strong>
+          <span class="summary-note">marked for inspection</span>
+        </article>
+        <article class="summary-card">
+          <span class="summary-label">RIGS</span>
+          <strong class="summary-value" id="rig-count">—</strong>
+          <span class="summary-note">represented in inventory</span>
+        </article>
+      </section>
+
+      <section class="inventory-panel" aria-labelledby="inventory-title">
+        <div class="panel-heading">
+          <div>
+            <h2 id="inventory-title">Bit register</h2>
+            <p id="result-count">All equipment records</p>
+          </div>
+          <label class="search-box">
+            <span class="visually-hidden">Search inventory</span>
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input id="search-input" type="search" placeholder="Search ID, rig, holder…" autocomplete="off">
+          </label>
+        </div>
+
+        <div class="filters" aria-label="Filter inventory">
+          <label>
+            <span class="visually-hidden">Filter by rig</span>
+            <select id="rig-filter">
+              <option value="">All rigs</option>
+            </select>
+          </label>
+          <label>
+            <span class="visually-hidden">Filter by bit type</span>
+            <select id="type-filter">
+              <option value="">All bit types</option>
+            </select>
+          </label>
+          <label>
+            <span class="visually-hidden">Filter by size</span>
+            <select id="size-filter">
+              <option value="">All sizes</option>
+            </select>
+          </label>
+          <label>
+            <span class="visually-hidden">Filter by dull gauge</span>
+            <select id="condition-filter">
+              <option value="">All conditions</option>
+              <option value="alert">Dull gauge marked</option>
+              <option value="ok">Dull gauge OK</option>
+            </select>
+          </label>
+          <button class="clear-button" id="clear-filters" type="button">Clear filters</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">BIT ID</th>
+                <th scope="col">SIZE</th>
+                <th scope="col">TYPE</th>
+                <th scope="col">DULL GAUGE</th>
+                <th scope="col">CURRENT RIG</th>
+                <th scope="col">TAKEN BY</th>
+                <th scope="col">BIT HOURS</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-body">
+              <tr><td class="empty-state" colspan="7">Loading inventory…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <button class="back-to-top" id="back-to-top" type="button" aria-label="Return to top" title="Return to top">↑</button>
+
+    <footer>
+      <span>ONGC ANKLESHWAR ASSET <span class="footer-divider">/</span> DRILL BIT REGISTER</span>
+      <span>Public inventory is read-only. Sign in as an administrator to manage records.</span>
+    </footer>
+  </body>
+</html>

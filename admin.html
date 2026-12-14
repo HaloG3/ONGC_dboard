@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111820">
+    <meta name="description" content="Secure administration for the ONGC Ankleshwar drill bit inventory.">
+    <title>Admin | Drill Bit Tracker</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="admin.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="index.html" aria-label="Return to drill bit inventory">
+        <span class="brand-mark" aria-hidden="true">ONGC</span>
+        <span class="brand-copy">
+          <strong>DRILL BIT TRACKER</strong>
+          <span>ANKLESHWAR ASSET</span>
+        </span>
+      </a>
+      <a class="back-link" href="index.html">View inventory</a>
+    </header>
+
+    <main class="admin-main">
+      <section class="admin-heading">
+        <p class="eyebrow">RESTRICTED AREA / AUTHORIZED STAFF</p>
+        <h1>Inventory administration</h1>
+        <p class="page-subtitle">Sign in with an authorized account to add or update drill bit records.</p>
+      </section>
+
+      <section class="notice config-notice" id="config-notice" role="alert" hidden>
+        Connect this site to Supabase by setting the project URL and publishable key in <code>supabase-config.js</code>.
+      </section>
+
+      <section class="login-panel" id="login-panel" aria-labelledby="login-title">
+        <div class="login-card">
+          <div class="login-icon" aria-hidden="true">↗</div>
+          <p class="eyebrow">ADMIN ACCESS</p>
+          <h2 id="login-title">Sign in</h2>
+          <p class="login-copy">Admin accounts are created by the database owner. There is no public sign-up.</p>
+          <form id="login-form">
+            <label class="form-field">
+              <span>Email address</span>
+              <input id="email" name="email" type="email" autocomplete="username" required>
+            </label>
+            <label class="form-field">
+              <span>Password</span>
+              <input id="password" name="password" type="password" autocomplete="current-password" required>
+            </label>
+            <button class="primary-button full-width" id="login-button" type="submit">Sign in securely</button>
+          </form>
+          <p class="form-message" id="auth-message" role="alert" hidden></p>
+        </div>
+      </section>
+
+      <section class="admin-workspace" id="admin-workspace" hidden>
+        <div class="workspace-heading">
+          <div>
+            <p class="eyebrow">SIGNED IN AS <strong id="admin-email"></strong></p>
+            <h2>Manage drill bits</h2>
+          </div>
+          <button class="secondary-button" id="sign-out-button" type="button">Sign out</button>
+        </div>
+        <p class="form-message workspace-message" id="workspace-message" role="status" hidden></p>
+
+        <section class="editor-card" aria-labelledby="form-title">
+          <div class="card-heading">
+            <div>
+              <h3 id="form-title">Add a bit</h3>
+              <p>Enter the bit's current location and condition.</p>
+            </div>
+          </div>
+          <form id="bit-form">
+            <input id="record-id" name="record-id" type="hidden">
+            <div class="form-grid">
+              <label class="form-field">
+                <span>Tracking ID <small>Optional</small></span>
+                <input id="bit-id" name="bit-id" type="text" maxlength="120" autocomplete="off">
+              </label>
+              <label class="form-field">
+                <span>Rig / location</span>
+                <select id="rig" name="rig" required>
+                  <option value="">Select a rig</option>
+                  <option>E-1400-17</option>
+                  <option>E-1400-7</option>
+                  <option>E-1400-5</option>
+                  <option>NG-1500-4</option>
+                  <option>NG-1500-8</option>
+                </select>
+              </label>
+              <label class="form-field">
+                <span>Bit type</span>
+                <input id="bit-type" name="bit-type" type="text" maxlength="80" placeholder="e.g. TCR or PDC" required>
+              </label>
+              <label class="form-field">
+                <span>Bit size (inches)</span>
+                <input id="bit-size" name="bit-size" type="text" maxlength="40" placeholder="e.g. 8 1/2" required>
+              </label>
+              <label class="form-field">
+                <span>Dull gauge</span>
+                <input id="dull-gauge" name="dull-gauge" type="text" maxlength="80" placeholder="e.g. ok or f2/16" required>
+              </label>
+              <label class="form-field">
+                <span>Bit health (hours) <small>Optional</small></span>
+                <input id="bit-hours" name="bit-hours" type="number" min="0" step="0.1" inputmode="decimal">
+              </label>
+              <label class="form-field">
+                <span>Taken by <small>Optional</small></span>
+                <input id="taken-by" name="taken-by" type="text" maxlength="120" autocomplete="off">
+              </label>
+            </div>
+            <div class="form-actions">
+              <button class="primary-button" id="save-button" type="submit">Save bit</button>
+              <button class="secondary-button" id="cancel-edit-button" type="button" hidden>Cancel edit</button>
+              <span class="form-message inline-message" id="form-message" role="status" hidden></span>
+            </div>
+          </form>
+        </section>
+
+        <section class="editor-card admin-list-card" aria-labelledby="admin-list-title">
+          <div class="card-heading list-heading">
+            <div>
+              <h3 id="admin-list-title">Current records</h3>
+              <p id="admin-record-count">Loading records…</p>
+            </div>
+            <button class="secondary-button" id="reload-button" type="button">Refresh list</button>
+          </div>
+          <div class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th scope="col">BIT ID</th>
+                  <th scope="col">SIZE</th>
+                  <th scope="col">TYPE</th>
+                  <th scope="col">DULL GAUGE</th>
+                  <th scope="col">RIG</th>
+                  <th scope="col">TAKEN BY</th>
+                  <th scope="col">ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody id="admin-inventory-body">
+                <tr><td class="empty-state" colspan="7">Loading records…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer>
+      <span>ONGC ANKLESHWAR ASSET <span class="footer-divider">/</span> ADMINISTRATION</span>
+      <span>Inventory changes are recorded in the secured database.</span>
+    </footer>
+  </body>
+</html>
