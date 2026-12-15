@@ -17,6 +17,7 @@ const elements = {
   signOut: document.querySelector("#sign-out-button"),
   form: document.querySelector("#bit-form"),
   recordId: document.querySelector("#record-id"),
+  srNo: document.querySelector("#sr-no"),
   bitId: document.querySelector("#bit-id"),
   rig: document.querySelector("#rig"),
   type: document.querySelector("#bit-type"),
@@ -69,7 +70,7 @@ function renderRecords(records) {
     const row = document.createElement("tr");
     const cell = appendCell(row, "No drill bits have been added yet.");
     cell.className = "empty-state";
-    cell.colSpan = 7;
+    cell.colSpan = 8;
     elements.inventoryBody.append(row);
     return;
   }
@@ -77,6 +78,7 @@ function renderRecords(records) {
   for (const record of records) {
     const row = document.createElement("tr");
     appendCell(row, record.bit_id || "ID not recorded");
+    appendCell(row, record.sr_no);
     appendCell(row, record.bit_size ? `${record.bit_size} in` : "—");
     appendCell(row, record.bit_type);
     appendCell(row, record.dull_gauge);
@@ -95,8 +97,9 @@ async function loadRecords() {
   elements.recordCount.textContent = "Loading records…";
   const { data, error } = await supabase
     .from("drill_bits")
-    .select("id, bit_id, rig, bit_type, bit_size, dull_gauge, bit_hours, taken_by")
+    .select("id, sr_no, bit_id, rig, bit_type, bit_size, dull_gauge, bit_hours, taken_by")
     .order("rig")
+    .order("sr_no", { ascending: true, nullsFirst: false })
     .order("bit_type")
     .order("bit_id");
 
@@ -121,6 +124,7 @@ function resetEditor() {
 
 function beginEdit(record) {
   elements.recordId.value = record.id;
+  elements.srNo.value = record.sr_no ?? "";
   elements.bitId.value = record.bit_id || "";
   elements.rig.value = record.rig;
   elements.type.value = record.bit_type;
@@ -137,7 +141,9 @@ function beginEdit(record) {
 
 function getFormRecord() {
   const hours = elements.hours.value.trim();
+  const srNo = elements.srNo.value.trim();
   return {
+    sr_no: srNo === "" ? null : Number(srNo),
     bit_id: elements.bitId.value.trim() || null,
     rig: elements.rig.value,
     bit_type: elements.type.value.trim(),

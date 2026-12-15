@@ -70,6 +70,7 @@ function render() {
   const condition = elements.condition.value;
   const filtered = state.records.filter((record) => {
     const searchable = [
+      record.srNo,
       record.bitId,
       record.rig,
       record.type,
@@ -92,13 +93,14 @@ function render() {
     const message = state.records.length
       ? "No bits match these filters."
       : "No inventory records yet. Check back after an administrator adds equipment.";
-    elements.body.innerHTML = `<tr><td class="empty-state" colspan="7">${message}</td></tr>`;
+    elements.body.innerHTML = `<tr><td class="empty-state" colspan="8">${message}</td></tr>`;
     return;
   }
 
   elements.body.innerHTML = filtered.map((record) => `
     <tr>
       <td class="bit-id" data-label="BIT ID">${escapeHtml(record.bitId || "ID not recorded")}</td>
+      <td data-label="SR NO">${escapeHtml(record.srNo || "—")}</td>
       <td data-label="SIZE">${escapeHtml(record.size || "—")}${record.size ? " in" : ""}</td>
       <td data-label="TYPE">${escapeHtml(record.type || "—")}</td>
       <td data-label="DULL GAUGE">${conditionMarkup(record.dullGauge)}</td>
@@ -110,6 +112,7 @@ function render() {
 
 function setRecords(rows) {
   state.records = rows.map((row) => ({
+    srNo: row.sr_no == null ? "" : String(row.sr_no),
     bitId: row.bit_id || "",
     rig: row.rig,
     type: row.bit_type,
@@ -147,8 +150,9 @@ async function loadInventory() {
     setConnectionStatus("Loading inventory", false);
     const { data, error } = await supabase
       .from("drill_bits")
-      .select("bit_id, rig, bit_type, bit_size, dull_gauge, bit_hours, taken_by")
+      .select("sr_no, bit_id, rig, bit_type, bit_size, dull_gauge, bit_hours, taken_by")
       .order("rig")
+      .order("sr_no", { ascending: true, nullsFirst: false })
       .order("bit_type")
       .order("bit_id");
 

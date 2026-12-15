@@ -23,3 +23,10 @@ Excel file is : [link][1drv.ms/x/c/8ad85779850132c2/IQCpvCLghbsVSpk2GrmryperATyU
 | 13    | E-1400-17 | PDC         | 8 1/2              | 80713          | f1/16      |                       |
 | 14    | E-1400-17 | PDC         | 12 1/4             | SP0693         | f2/16      |                       |
 | 15    | E-1400-17 | PDC         | 12 1/4             | <no data></no> | f3/16      |                       |
+
+## Supabase setup and initial import
+
+1. In the Supabase project, open **SQL Editor** and run [`supabase/setup.sql`](./supabase/setup.sql).
+   It creates the `drill_bits` table, enables public read-only access, restricts writes to authorized admins, and adds the optional SR number field.
+2. Run [`supabase/seed.sql`](./supabase/seed.sql) to import the 15 rows above. Blank bit IDs and health values are stored as `NULL`; rerunning the import does not add duplicate rows.
+3. Open the dashboard site to confirm the inventory loads. To add or edit records later, sign in at `admin.html` with an account authorized in `dashboard_admins`; the public inventory refreshes automatically.

@@ -74,6 +74,10 @@
             <input id="record-id" name="record-id" type="hidden">
             <div class="form-grid">
               <label class="form-field">
+                <span>SR No <small>Optional</small></span>
+                <input id="sr-no" name="sr-no" type="number" min="1" step="1" inputmode="numeric">
+              </label>
+              <label class="form-field">
                 <span>Tracking ID <small>Optional</small></span>
                 <input id="bit-id" name="bit-id" type="text" maxlength="120" autocomplete="off">
               </label>
@@ -130,6 +134,7 @@
               <thead>
                 <tr>
                   <th scope="col">BIT ID</th>
+                  <th scope="col">SR NO</th>
                   <th scope="col">SIZE</th>
                   <th scope="col">TYPE</th>
                   <th scope="col">DULL GAUGE</th>
@@ -139,7 +144,7 @@
                 </tr>
               </thead>
               <tbody id="admin-inventory-body">
-                <tr><td class="empty-state" colspan="7">Loading records…</td></tr>
+                <tr><td class="empty-state" colspan="8">Loading records…</td></tr>
               </tbody>
             </table>
           </div>

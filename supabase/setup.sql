@@ -1,5 +1,6 @@
 create table if not exists public.drill_bits (
   id uuid primary key default gen_random_uuid(),
+  sr_no integer check (sr_no is null or sr_no > 0),
   bit_id text,
   rig text not null check (rig in ('E-1400-17', 'E-1400-7', 'E-1400-5', 'NG-1500-4', 'NG-1500-8')),
   bit_type text not null,
@@ -10,6 +11,13 @@ create table if not exists public.drill_bits (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.drill_bits
+  add column if not exists sr_no integer check (sr_no is null or sr_no > 0);
+
+create unique index if not exists drill_bits_rig_sr_no_unique
+  on public.drill_bits (rig, sr_no)
+  where sr_no is not null;
 
 create table if not exists public.dashboard_admins (
   user_id uuid primary key references auth.users (id) on delete cascade,
