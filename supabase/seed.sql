@@ -36,3 +36,10 @@ where not exists (
     and existing.dull_gauge = seed.dull_gauge
     and existing.bit_hours is not distinct from seed.bit_hours
 );
+
+select setval(
+  'public.drill_bits_sr_no_seq',
+  coalesce(max(sr_no), 1),
+  max(sr_no) is not null
+)
+from public.drill_bits;

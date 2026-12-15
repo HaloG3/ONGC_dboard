@@ -17,7 +17,6 @@ const elements = {
   signOut: document.querySelector("#sign-out-button"),
   form: document.querySelector("#bit-form"),
   recordId: document.querySelector("#record-id"),
-  srNo: document.querySelector("#sr-no"),
   bitId: document.querySelector("#bit-id"),
   rig: document.querySelector("#rig"),
   type: document.querySelector("#bit-type"),
@@ -25,6 +24,8 @@ const elements = {
   dullGauge: document.querySelector("#dull-gauge"),
   hours: document.querySelector("#bit-hours"),
   takenBy: document.querySelector("#taken-by"),
+  takenByDesignation: document.querySelector("#taken-by-designation"),
+  remarks: document.querySelector("#remarks"),
   formTitle: document.querySelector("#form-title"),
   saveButton: document.querySelector("#save-button"),
   cancelEdit: document.querySelector("#cancel-edit-button"),
@@ -46,9 +47,10 @@ function showLogin(message = "") {
   showMessage(elements.authMessage, message);
 }
 
-function appendCell(row, value) {
+function appendCell(row, value, label) {
   const cell = document.createElement("td");
   cell.textContent = value == null || value === "" ? "—" : String(value);
+  cell.dataset.label = label;
   row.append(cell);
   return cell;
 }
@@ -70,22 +72,26 @@ function renderRecords(records) {
     const row = document.createElement("tr");
     const cell = appendCell(row, "No drill bits have been added yet.");
     cell.className = "empty-state";
-    cell.colSpan = 8;
+    cell.colSpan = 11;
     elements.inventoryBody.append(row);
     return;
   }
 
   for (const record of records) {
     const row = document.createElement("tr");
-    appendCell(row, record.bit_id || "ID not recorded");
-    appendCell(row, record.sr_no);
-    appendCell(row, record.bit_size ? `${record.bit_size} in` : "—");
-    appendCell(row, record.bit_type);
-    appendCell(row, record.dull_gauge);
-    appendCell(row, record.rig);
-    appendCell(row, record.taken_by);
+    appendCell(row, record.bit_id || "ID not recorded", "BIT ID");
+    appendCell(row, record.sr_no, "SR NO");
+    appendCell(row, record.bit_size ? `${record.bit_size} in` : "—", "SIZE");
+    appendCell(row, record.bit_type, "TYPE");
+    appendCell(row, record.dull_gauge, "DULL GAUGE");
+    appendCell(row, record.rig, "RIG");
+    appendCell(row, record.taken_by, "TAKEN BY");
+    appendCell(row, record.taken_by_designation, "DESIGNATION");
+    appendCell(row, record.bit_hours, "BIT HOURS");
+    appendCell(row, record.remarks, "REMARKS");
     const actions = document.createElement("td");
     actions.className = "admin-actions";
+    actions.dataset.label = "ACTIONS";
     addActionButton(actions, "Edit", "table-action", () => beginEdit(record));
     addActionButton(actions, "Delete", "table-action danger-action", () => deleteRecord(record));
     row.append(actions);
@@ -97,7 +103,7 @@ async function loadRecords() {
   elements.recordCount.textContent = "Loading records…";
   const { data, error } = await supabase
     .from("drill_bits")
-    .select("id, sr_no, bit_id, rig, bit_type, bit_size, dull_gauge, bit_hours, taken_by")
+    .select("id, sr_no, bit_id, rig, bit_type, bit_size, dull_gauge, bit_hours, taken_by, taken_by_designation, remarks")
     .order("rig")
     .order("sr_no", { ascending: true, nullsFirst: false })
     .order("bit_type")
@@ -113,6 +119,18 @@ async function loadRecords() {
   renderRecords(data || []);
 }
 
+function gaugeToInput(value) {
+  if (/^ok$/i.test(value || "")) return "0";
+  const match = /^f(\d+)\/16$/i.exec(value || "");
+  return match ? match[1] : "";
+}
+
+function gaugeFromInput(value) {
+  if (value === "") return "Not recorded";
+  const gauge = Number(value);
+  return gauge === 0 ? "ok" : `f${gauge}/16`;
+}
+
 function resetEditor() {
   elements.form.reset();
   elements.recordId.value = "";
@@ -124,14 +142,15 @@ function resetEditor() {
 
 function beginEdit(record) {
   elements.recordId.value = record.id;
-  elements.srNo.value = record.sr_no ?? "";
   elements.bitId.value = record.bit_id || "";
   elements.rig.value = record.rig;
   elements.type.value = record.bit_type;
   elements.size.value = record.bit_size;
-  elements.dullGauge.value = record.dull_gauge;
+  elements.dullGauge.value = gaugeToInput(record.dull_gauge);
   elements.hours.value = record.bit_hours ?? "";
   elements.takenBy.value = record.taken_by || "";
+  elements.takenByDesignation.value = record.taken_by_designation || "";
+  elements.remarks.value = record.remarks || "";
   elements.formTitle.textContent = "Edit bit";
   elements.saveButton.textContent = "Save changes";
   elements.cancelEdit.hidden = false;
@@ -141,16 +160,16 @@ function beginEdit(record) {
 
 function getFormRecord() {
   const hours = elements.hours.value.trim();
-  const srNo = elements.srNo.value.trim();
   return {
-    sr_no: srNo === "" ? null : Number(srNo),
     bit_id: elements.bitId.value.trim() || null,
     rig: elements.rig.value,
-    bit_type: elements.type.value.trim(),
-    bit_size: elements.size.value.trim(),
-    dull_gauge: elements.dullGauge.value.trim(),
+    bit_type: elements.type.value,
+    bit_size: elements.size.value,
+    dull_gauge: gaugeFromInput(elements.dullGauge.value),
     bit_hours: hours === "" ? null : Number(hours),
-    taken_by: elements.takenBy.value.trim() || null
+    taken_by: elements.takenBy.value.trim() || null,
+    taken_by_designation: elements.takenByDesignation.value.trim() || null,
+    remarks: elements.remarks.value.trim() || null
   };
 }
 

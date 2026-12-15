@@ -8,12 +8,42 @@ create table if not exists public.drill_bits (
   dull_gauge text not null default 'Not recorded',
   bit_hours numeric check (bit_hours is null or bit_hours >= 0),
   taken_by text,
+  taken_by_designation text,
+  remarks text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 alter table public.drill_bits
   add column if not exists sr_no integer check (sr_no is null or sr_no > 0);
+
+alter table public.drill_bits
+  add column if not exists taken_by_designation text,
+  add column if not exists remarks text;
+
+create sequence if not exists public.drill_bits_sr_no_seq;
+alter table public.drill_bits
+  alter column sr_no set default nextval('public.drill_bits_sr_no_seq');
+
+select setval(
+  'public.drill_bits_sr_no_seq',
+  coalesce(max(sr_no), 1),
+  max(sr_no) is not null
+)
+from public.drill_bits;
+
+update public.drill_bits
+set sr_no = nextval('public.drill_bits_sr_no_seq')
+where sr_no is null;
+
+select setval(
+  'public.drill_bits_sr_no_seq',
+  coalesce(max(sr_no), 1),
+  max(sr_no) is not null
+)
+from public.drill_bits;
+
+grant usage, select on sequence public.drill_bits_sr_no_seq to authenticated;
 
 create unique index if not exists drill_bits_rig_sr_no_unique
   on public.drill_bits (rig, sr_no)

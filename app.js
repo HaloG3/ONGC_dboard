@@ -2,12 +2,13 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabase-config.js";
 
 const REFRESH_INTERVAL_MS = 60 * 1000;
+const PREVIEW_LIMIT = 6;
 const RIG_NAMES = ["E-1400-17", "E-1400-7", "E-1400-5", "NG-1500-4", "NG-1500-8"];
 const supabase = isSupabaseConfigured
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
 
-const state = { records: [], loading: false };
+const state = { records: [], loading: false, showAll: false };
 const elements = {
   body: document.querySelector("#inventory-body"),
   search: document.querySelector("#search-input"),
@@ -20,7 +21,8 @@ const elements = {
   resultCount: document.querySelector("#result-count"),
   connection: document.querySelector("#connection-label"),
   connectionDot: document.querySelector("#connection-dot"),
-  refresh: document.querySelector("#refresh-button")
+  refresh: document.querySelector("#refresh-button"),
+  showAll: document.querySelector("#show-all-button")
 };
 
 function escapeHtml(value) {
@@ -77,7 +79,9 @@ function render() {
       record.size,
       record.dullGauge,
       record.hours,
-      record.takenBy
+      record.takenBy,
+      record.takenByDesignation,
+      record.remarks
     ].join(" ").toLowerCase();
     return (!query || searchable.includes(query))
       && (!rig || record.rig === rig)
@@ -88,16 +92,21 @@ function render() {
         : !/^ok$/i.test(record.dullGauge)));
   });
   elements.resultCount.textContent = `${filtered.length} ${filtered.length === 1 ? "record" : "records"} shown`;
+  if (filtered.length <= PREVIEW_LIMIT) state.showAll = false;
+  const visible = state.showAll ? filtered : filtered.slice(0, PREVIEW_LIMIT);
+  elements.showAll.hidden = filtered.length <= PREVIEW_LIMIT;
+  elements.showAll.textContent = state.showAll ? "Show fewer bits" : `See all bits (${filtered.length})`;
+  elements.showAll.setAttribute("aria-expanded", String(state.showAll));
 
   if (!filtered.length) {
     const message = state.records.length
       ? "No bits match these filters."
       : "No inventory records yet. Check back after an administrator adds equipment.";
-    elements.body.innerHTML = `<tr><td class="empty-state" colspan="8">${message}</td></tr>`;
+    elements.body.innerHTML = `<tr><td class="empty-state" colspan="9">${message}</td></tr>`;
     return;
   }
 
-  elements.body.innerHTML = filtered.map((record) => `
+  elements.body.innerHTML = visible.map((record) => `
     <tr>
       <td class="bit-id" data-label="BIT ID">${escapeHtml(record.bitId || "ID not recorded")}</td>
       <td data-label="SR NO">${escapeHtml(record.srNo || "—")}</td>
@@ -105,8 +114,9 @@ function render() {
       <td data-label="TYPE">${escapeHtml(record.type || "—")}</td>
       <td data-label="DULL GAUGE">${conditionMarkup(record.dullGauge)}</td>
       <td data-label="CURRENT RIG">${escapeHtml(record.rig || "Not recorded")}</td>
-      <td data-label="TAKEN BY">${escapeHtml(record.takenBy || "Not recorded")}</td>
+      <td data-label="TAKEN BY">${escapeHtml([record.takenBy, record.takenByDesignation].filter(Boolean).join(" — ") || "Not recorded")}</td>
       <td data-label="BIT HOURS">${escapeHtml(record.hours || "—")}</td>
+      <td data-label="REMARKS">${escapeHtml(record.remarks || "—")}</td>
     </tr>`).join("");
 }
 
@@ -119,7 +129,9 @@ function setRecords(rows) {
     size: row.bit_size,
     dullGauge: row.dull_gauge || "Not recorded",
     hours: row.bit_hours == null ? "" : String(row.bit_hours),
-    takenBy: row.taken_by || ""
+    takenBy: row.taken_by || "",
+    takenByDesignation: row.taken_by_designation || "",
+    remarks: row.remarks || ""
   }));
   elements.updated.textContent = new Date().toLocaleTimeString([], {
     hour: "2-digit",
@@ -150,7 +162,7 @@ async function loadInventory() {
     setConnectionStatus("Loading inventory", false);
     const { data, error } = await supabase
       .from("drill_bits")
-      .select("sr_no, bit_id, rig, bit_type, bit_size, dull_gauge, bit_hours, taken_by")
+      .select("sr_no, bit_id, rig, bit_type, bit_size, dull_gauge, bit_hours, taken_by, taken_by_designation, remarks")
       .order("rig")
       .order("sr_no", { ascending: true, nullsFirst: false })
       .order("bit_type")
@@ -185,6 +197,10 @@ document.querySelector("#clear-filters").addEventListener("click", () => {
 });
 
 elements.refresh.addEventListener("click", loadInventory);
+elements.showAll.addEventListener("click", () => {
+  state.showAll = !state.showAll;
+  render();
+});
 
 const backToTop = document.querySelector("#back-to-top");
 window.addEventListener("scroll", () => {

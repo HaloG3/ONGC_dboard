@@ -74,10 +74,6 @@
             <input id="record-id" name="record-id" type="hidden">
             <div class="form-grid">
               <label class="form-field">
-                <span>SR No <small>Optional</small></span>
-                <input id="sr-no" name="sr-no" type="number" min="1" step="1" inputmode="numeric">
-              </label>
-              <label class="form-field">
                 <span>Tracking ID <small>Optional</small></span>
                 <input id="bit-id" name="bit-id" type="text" maxlength="120" autocomplete="off">
               </label>
@@ -94,23 +90,41 @@
               </label>
               <label class="form-field">
                 <span>Bit type</span>
-                <input id="bit-type" name="bit-type" type="text" maxlength="80" placeholder="e.g. TCR or PDC" required>
+                <select id="bit-type" name="bit-type" required>
+                  <option value="">Select a bit type</option>
+                  <option value="PDC">PDC</option>
+                  <option value="TCR">TCR</option>
+                </select>
               </label>
               <label class="form-field">
                 <span>Bit size (inches)</span>
-                <input id="bit-size" name="bit-size" type="text" maxlength="40" placeholder="e.g. 8 1/2" required>
+                <select id="bit-size" name="bit-size" required>
+                  <option value="">Select a bit size</option>
+                  <option value="6">6 in</option>
+                  <option value="8 1/2">8 1/2 in</option>
+                  <option value="12 1/4">12 1/4 in</option>
+                  <option value="17">17 in</option>
+                </select>
               </label>
               <label class="form-field">
-                <span>Dull gauge</span>
-                <input id="dull-gauge" name="dull-gauge" type="text" maxlength="80" placeholder="e.g. ok or f2/16" required>
+                <span>Dull gauge <small>0 = OK; 1–16 = dull gauge fraction</small></span>
+                <input id="dull-gauge" name="dull-gauge" type="number" min="0" max="16" step="1" inputmode="numeric" placeholder="0–16">
               </label>
               <label class="form-field">
                 <span>Bit health (hours) <small>Optional</small></span>
                 <input id="bit-hours" name="bit-hours" type="number" min="0" step="0.1" inputmode="decimal">
               </label>
               <label class="form-field">
-                <span>Taken by <small>Optional</small></span>
-                <input id="taken-by" name="taken-by" type="text" maxlength="120" autocomplete="off">
+                <span>Employee name <small>Optional</small></span>
+                <input id="taken-by" name="taken-by" type="text" maxlength="120" autocomplete="name">
+              </label>
+              <label class="form-field">
+                <span>Employee designation <small>Optional</small></span>
+                <input id="taken-by-designation" name="taken-by-designation" type="text" maxlength="120" autocomplete="off">
+              </label>
+              <label class="form-field form-field-wide">
+                <span>Remarks <small>Optional</small></span>
+                <textarea id="remarks" name="remarks" rows="3" maxlength="1000"></textarea>
               </label>
             </div>
             <div class="form-actions">
@@ -140,11 +154,14 @@
                   <th scope="col">DULL GAUGE</th>
                   <th scope="col">RIG</th>
                   <th scope="col">TAKEN BY</th>
+                  <th scope="col">DESIGNATION</th>
+                  <th scope="col">BIT HOURS</th>
+                  <th scope="col">REMARKS</th>
                   <th scope="col">ACTIONS</th>
                 </tr>
               </thead>
               <tbody id="admin-inventory-body">
-                <tr><td class="empty-state" colspan="8">Loading records…</td></tr>
+                <tr><td class="empty-state" colspan="11">Loading records…</td></tr>
               </tbody>
             </table>
           </div>
