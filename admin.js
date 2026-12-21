@@ -18,6 +18,15 @@ const elements = {
   signOut: document.querySelector("#sign-out-button"),
   form: document.querySelector("#bit-form"),
   recordId: document.querySelector("#record-id"),
+  initialRunSection: document.querySelector("#initial-run-section"),
+  initialBitGrading: document.querySelector("#initial-bit-grading"),
+  initialWellId: document.querySelector("#initial-well-id"),
+  initialRunDate: document.querySelector("#initial-run-date"),
+  initialRunDepth: document.querySelector("#initial-run-depth"),
+  initialPullOutDate: document.querySelector("#initial-pull-out-date"),
+  initialPullOutDepth: document.querySelector("#initial-pull-out-depth"),
+  initialBitHours: document.querySelector("#initial-bit-hours"),
+  initialBitRun: document.querySelector("#initial-bit-run"),
   bitId: document.querySelector("#bit-id"),
   rig: document.querySelector("#rig"),
   type: document.querySelector("#bit-type"),
@@ -218,14 +227,19 @@ function gaugeFromInput(value) {
 function resetEditor() {
   elements.form.reset();
   elements.recordId.value = "";
+  elements.initialRunSection.hidden = false;
   elements.formTitle.textContent = "Add a bit";
   elements.saveButton.textContent = "Save bit";
   elements.cancelEdit.hidden = true;
+  updateInitialRunPreview();
   showMessage(elements.formMessage, "");
 }
 
 function beginEdit(bit) {
+  elements.form.reset();
+  updateInitialRunPreview();
   elements.recordId.value = bit.id;
+  elements.initialRunSection.hidden = true;
   elements.bitId.value = bit.bit_id || "";
   elements.rig.value = bit.rig;
   elements.type.value = bit.bit_type;
@@ -241,6 +255,51 @@ function beginEdit(bit) {
   elements.form.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function hasInitialRunDetails() {
+  return [
+    elements.initialBitGrading.value,
+    elements.initialWellId.value,
+    elements.initialRunDate.value,
+    elements.initialRunDepth.value,
+    elements.initialPullOutDate.value,
+    elements.initialPullOutDepth.value
+  ].some((value) => value.trim() !== "");
+}
+
+function updateInitialRunPreview() {
+  const hasRunDetails = hasInitialRunDetails();
+  elements.initialRunDate.setCustomValidity(
+    hasRunDetails && !elements.initialRunDate.value ? "Enter a run date and time." : ""
+  );
+  elements.initialRunDepth.setCustomValidity(
+    hasRunDetails && elements.initialRunDepth.value === "" ? "Enter the run depth." : ""
+  );
+
+  const runDate = elements.initialRunDate.value
+    ? new Date(elements.initialRunDate.value).getTime()
+    : null;
+  const pullOutDate = elements.initialPullOutDate.value
+    ? new Date(elements.initialPullOutDate.value).getTime()
+    : null;
+  if (runDate != null && pullOutDate != null) {
+    const hours = (pullOutDate - runDate) / 3_600_000;
+    elements.initialBitHours.textContent = hours < 0
+      ? "Check timestamps"
+      : formatNumber(Math.round(hours * 100) / 100);
+  } else {
+    elements.initialBitHours.textContent = hasRunDetails ? "Pending pull-out" : "—";
+  }
+
+  const runDepth = elements.initialRunDepth.value;
+  const pullOutDepth = elements.initialPullOutDepth.value;
+  if (runDepth !== "" && pullOutDepth !== "") {
+    const bitRun = Number(pullOutDepth) - Number(runDepth);
+    elements.initialBitRun.textContent = bitRun < 0 ? "Check depths" : formatNumber(bitRun);
+  } else {
+    elements.initialBitRun.textContent = hasRunDetails ? "Pending pull-out depth" : "—";
+  }
+}
+
 function getFormRecord() {
   return {
     bit_id: elements.bitId.value.trim() || null,
@@ -254,22 +313,84 @@ function getFormRecord() {
   };
 }
 
+function getInitialRunRecord(bitId) {
+  return {
+    drill_bit_id: bitId,
+    bit_grading: elements.initialBitGrading.value.trim() || null,
+    well_id: elements.initialWellId.value.trim() || null,
+    run_date: new Date(elements.initialRunDate.value).toISOString(),
+    run_depth: Number(elements.initialRunDepth.value),
+    pull_out_date: elements.initialPullOutDate.value
+      ? new Date(elements.initialPullOutDate.value).toISOString()
+      : null,
+    pull_out_depth: elements.initialPullOutDepth.value === ""
+      ? null
+      : Number(elements.initialPullOutDepth.value)
+  };
+}
+
+function fillRunFormFromRecord(run) {
+  elements.bitGrading.value = run.bit_grading || "";
+  elements.wellId.value = run.well_id || "";
+  elements.runDate.value = toDatetimeLocal(run.run_date);
+  elements.runDepth.value = run.run_depth;
+  elements.pullOutDate.value = toDatetimeLocal(run.pull_out_date);
+  elements.pullOutDepth.value = run.pull_out_depth ?? "";
+}
+
 async function saveRecord(event) {
   event.preventDefault();
+  updateInitialRunPreview();
   if (!elements.form.reportValidity()) return;
   elements.saveButton.disabled = true;
   showMessage(elements.formMessage, "");
 
   try {
     const recordId = elements.recordId.value;
-    const operation = recordId
-      ? supabase.from("drill_bits").update(getFormRecord()).eq("id", recordId)
-      : supabase.from("drill_bits").insert(getFormRecord());
-    const { error } = await operation;
-    if (error) throw error;
+    if (recordId) {
+      const { error } = await supabase
+        .from("drill_bits")
+        .update(getFormRecord())
+        .eq("id", recordId);
+      if (error) throw error;
+
+      resetEditor();
+      showMessage(elements.formMessage, "Bit updated.", "success");
+      await loadRecords();
+      return;
+    }
+
+    const { data: bit, error: bitError } = await supabase
+      .from("drill_bits")
+      .insert(getFormRecord())
+      .select("id")
+      .single();
+    if (bitError) throw bitError;
+
+    const hasRunDetails = hasInitialRunDetails();
+    const initialRun = hasRunDetails ? getInitialRunRecord(bit.id) : null;
+    if (initialRun) {
+      const { error: runError } = await supabase.from("drill_bit_runs").insert(initialRun);
+      if (runError) {
+        resetEditor();
+        await loadRecords();
+        const savedBit = state.bits.find((record) => record.id === bit.id);
+        if (savedBit) {
+          openRunManager(savedBit);
+          fillRunFormFromRecord(initialRun);
+          showMessage(
+            elements.runFormMessage,
+            `Bit saved, but its initial run was not saved: ${runError.message}. Review the prefilled details and try again.`
+          );
+        } else {
+          showMessage(elements.workspaceMessage, `Bit saved, but its initial run was not saved: ${runError.message}`);
+        }
+        return;
+      }
+    }
 
     resetEditor();
-    showMessage(elements.formMessage, recordId ? "Bit updated." : "Bit added.", "success");
+    showMessage(elements.formMessage, initialRun ? "Bit and initial run added." : "Bit added.", "success");
     await loadRecords();
   } catch (error) {
     showMessage(elements.formMessage, `Could not save bit: ${error.message}`);
@@ -420,6 +541,17 @@ elements.loginForm.addEventListener("submit", async (event) => {
 });
 
 elements.form.addEventListener("submit", saveRecord);
+for (const input of [
+  elements.initialBitGrading,
+  elements.initialWellId,
+  elements.initialRunDate,
+  elements.initialRunDepth,
+  elements.initialPullOutDate,
+  elements.initialPullOutDepth
+]) {
+  input.addEventListener("input", updateInitialRunPreview);
+  input.addEventListener("change", updateInitialRunPreview);
+}
 elements.cancelEdit.addEventListener("click", resetEditor);
 elements.reload.addEventListener("click", loadRecords);
 elements.runForm.addEventListener("submit", saveRun);

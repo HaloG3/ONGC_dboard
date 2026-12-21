@@ -67,7 +67,7 @@
           <div class="card-heading">
             <div>
               <h3 id="form-title">Add a bit</h3>
-              <p>Enter the bit's current location and condition.</p>
+              <p>Enter the bit's current details and optionally add its initial run.</p>
             </div>
           </div>
           <form id="bit-form">
@@ -123,6 +123,44 @@
                 <textarea id="remarks" name="remarks" rows="3" maxlength="1000"></textarea>
               </label>
             </div>
+            <fieldset class="run-input-fieldset" id="initial-run-section">
+              <legend>Initial run details <small>Optional</small></legend>
+              <p>Enter a run now, or add multiple runs later with Manage runs. Bit hours and bit run are calculated from the timestamps and depths.</p>
+              <div class="form-grid">
+                <label class="form-field">
+                  <span>Bit grading</span>
+                  <input id="initial-bit-grading" name="initial-bit-grading" type="text" maxlength="120">
+                </label>
+                <label class="form-field">
+                  <span>Well ID</span>
+                  <input id="initial-well-id" name="initial-well-id" type="text" maxlength="120">
+                </label>
+                <label class="form-field">
+                  <span>Run date and time</span>
+                  <input id="initial-run-date" name="initial-run-date" type="datetime-local">
+                </label>
+                <label class="form-field">
+                  <span>Run depth</span>
+                  <input id="initial-run-depth" name="initial-run-depth" type="number" min="0" step="0.01" inputmode="decimal">
+                </label>
+                <label class="form-field">
+                  <span>Pull out date and time <small>Optional until the run ends</small></span>
+                  <input id="initial-pull-out-date" name="initial-pull-out-date" type="datetime-local">
+                </label>
+                <label class="form-field">
+                  <span>Pull out depth <small>Optional until the run ends</small></span>
+                  <input id="initial-pull-out-depth" name="initial-pull-out-depth" type="number" min="0" step="0.01" inputmode="decimal">
+                </label>
+                <label class="form-field">
+                  <span>Bit hours <small>Calculated from timestamps</small></span>
+                  <output id="initial-bit-hours" class="calculated-field">—</output>
+                </label>
+                <label class="form-field">
+                  <span>Bit run <small>Pull out depth − run depth</small></span>
+                  <output id="initial-bit-run" class="calculated-field">—</output>
+                </label>
+              </div>
+            </fieldset>
             <div class="form-actions">
               <button class="primary-button" id="save-button" type="submit">Save bit</button>
               <button class="secondary-button" id="cancel-edit-button" type="button" hidden>Cancel edit</button>
