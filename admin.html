@@ -74,7 +74,7 @@
             <input id="record-id" name="record-id" type="hidden">
             <div class="form-grid">
               <label class="form-field">
-                <span>Tracking ID <small>Optional</small></span>
+                <span>Bit ID <small>Optional</small></span>
                 <input id="bit-id" name="bit-id" type="text" maxlength="120" autocomplete="off">
               </label>
               <label class="form-field">
@@ -111,10 +111,6 @@
                 <input id="dull-gauge" name="dull-gauge" type="number" min="0" max="16" step="1" inputmode="numeric" placeholder="0–16">
               </label>
               <label class="form-field">
-                <span>Bit health (hours) <small>Optional</small></span>
-                <input id="bit-hours" name="bit-hours" type="number" min="0" step="0.1" inputmode="decimal">
-              </label>
-              <label class="form-field">
                 <span>Employee name <small>Optional</small></span>
                 <input id="taken-by" name="taken-by" type="text" maxlength="120" autocomplete="name">
               </label>
@@ -148,20 +144,81 @@
               <thead>
                 <tr>
                   <th scope="col">BIT ID</th>
-                  <th scope="col">SR NO</th>
                   <th scope="col">SIZE</th>
                   <th scope="col">TYPE</th>
                   <th scope="col">DULL GAUGE</th>
                   <th scope="col">RIG</th>
                   <th scope="col">TAKEN BY</th>
-                  <th scope="col">DESIGNATION</th>
-                  <th scope="col">BIT HOURS</th>
-                  <th scope="col">REMARKS</th>
                   <th scope="col">ACTIONS</th>
                 </tr>
               </thead>
               <tbody id="admin-inventory-body">
-                <tr><td class="empty-state" colspan="11">Loading records…</td></tr>
+                <tr><td class="empty-state" colspan="7">Loading records…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="editor-card run-manager-card" id="run-manager" aria-labelledby="run-manager-title" hidden>
+          <div class="card-heading list-heading">
+            <div>
+              <h3 id="run-manager-title">Run history</h3>
+              <p id="run-manager-bit"></p>
+            </div>
+            <button class="secondary-button" id="close-run-manager" type="button">Close</button>
+          </div>
+          <form id="run-form">
+            <input id="run-record-id" name="run-record-id" type="hidden">
+            <div class="form-grid">
+              <label class="form-field">
+                <span>Bit grading <small>Optional</small></span>
+                <input id="bit-grading" name="bit-grading" type="text" maxlength="120">
+              </label>
+              <label class="form-field">
+                <span>Well ID <small>Optional</small></span>
+                <input id="well-id" name="well-id" type="text" maxlength="120">
+              </label>
+              <label class="form-field">
+                <span>Run date and time</span>
+                <input id="run-date" name="run-date" type="datetime-local" required>
+              </label>
+              <label class="form-field">
+                <span>Run depth</span>
+                <input id="run-depth" name="run-depth" type="number" min="0" step="0.01" inputmode="decimal" required>
+              </label>
+              <label class="form-field">
+                <span>Pull out date and time <small>Optional until the run ends</small></span>
+                <input id="pull-out-date" name="pull-out-date" type="datetime-local">
+              </label>
+              <label class="form-field">
+                <span>Pull out depth <small>Optional until the run ends</small></span>
+                <input id="pull-out-depth" name="pull-out-depth" type="number" min="0" step="0.01" inputmode="decimal">
+              </label>
+            </div>
+            <div class="form-actions">
+              <button class="primary-button" id="save-run-button" type="submit">Save run</button>
+              <button class="secondary-button" id="cancel-run-edit" type="button" hidden>Cancel edit</button>
+              <span class="form-message inline-message" id="run-form-message" role="status" hidden></span>
+            </div>
+          </form>
+          <div class="table-wrap run-table-wrap">
+            <table class="admin-table run-table">
+              <thead>
+                <tr>
+                  <th scope="col">BIT GRADING</th>
+                  <th scope="col">RUN DATE</th>
+                  <th scope="col">RUN DEPTH</th>
+                  <th scope="col">PULL OUT DATE</th>
+                  <th scope="col">PULL OUT DEPTH</th>
+                  <th scope="col">WELL ID</th>
+                  <th scope="col">BIT HOURS</th>
+                  <th scope="col">BIT RUN</th>
+                  <th scope="col">CUMULATIVE BIT RUN</th>
+                  <th scope="col">ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody id="admin-runs-body">
+                <tr><td class="empty-state" colspan="10">No run records for this bit.</td></tr>
               </tbody>
             </table>
           </div>

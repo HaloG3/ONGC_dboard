@@ -35,7 +35,7 @@
         <div>
           <p class="eyebrow">FIELD EQUIPMENT / INVENTORY</p>
           <h1 id="page-title">Drill bit inventory</h1>
-          <p class="page-subtitle">Find a bit, check its condition, and see its current rig or holder.</p>
+          <p class="page-subtitle">Find a bit, review its condition, current rig, and complete run history.</p>
         </div>
         <p class="updated-label">LAST UPDATED <strong id="updated-at">—</strong></p>
       </section>
@@ -74,7 +74,7 @@
           <label class="search-box">
             <span class="visually-hidden">Search inventory</span>
             <span class="search-icon" aria-hidden="true">⌕</span>
-            <input id="search-input" type="search" placeholder="Search ID, rig, holder…" autocomplete="off">
+            <input id="search-input" type="search" placeholder="Search bit ID, rig, well…" autocomplete="off">
           </label>
         </div>
 
@@ -109,18 +109,18 @@
         </div>
 
         <div class="table-wrap">
-          <table>
+          <table class="inventory-table">
             <thead>
               <tr>
                 <th scope="col">BIT ID</th>
-                <th scope="col">SR NO</th>
                 <th scope="col">SIZE</th>
                 <th scope="col">TYPE</th>
                 <th scope="col">DULL GAUGE</th>
+                <th scope="col">BIT GRADING</th>
                 <th scope="col">CURRENT RIG</th>
                 <th scope="col">TAKEN BY</th>
-                <th scope="col">BIT HOURS</th>
-                <th scope="col">REMARKS</th>
+                <th scope="col">CUMULATIVE BIT RUN</th>
+                <th scope="col">RUN HISTORY</th>
               </tr>
             </thead>
             <tbody id="inventory-body">

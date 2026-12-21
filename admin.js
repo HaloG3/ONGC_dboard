@@ -5,6 +5,7 @@ const supabase = isSupabaseConfigured
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
 
+const state = { bits: [], runs: [], selectedBit: null };
 const elements = {
   configNotice: document.querySelector("#config-notice"),
   loginPanel: document.querySelector("#login-panel"),
@@ -22,7 +23,6 @@ const elements = {
   type: document.querySelector("#bit-type"),
   size: document.querySelector("#bit-size"),
   dullGauge: document.querySelector("#dull-gauge"),
-  hours: document.querySelector("#bit-hours"),
   takenBy: document.querySelector("#taken-by"),
   takenByDesignation: document.querySelector("#taken-by-designation"),
   remarks: document.querySelector("#remarks"),
@@ -32,7 +32,22 @@ const elements = {
   formMessage: document.querySelector("#form-message"),
   recordCount: document.querySelector("#admin-record-count"),
   inventoryBody: document.querySelector("#admin-inventory-body"),
-  reload: document.querySelector("#reload-button")
+  reload: document.querySelector("#reload-button"),
+  runManager: document.querySelector("#run-manager"),
+  runManagerBit: document.querySelector("#run-manager-bit"),
+  closeRunManager: document.querySelector("#close-run-manager"),
+  runForm: document.querySelector("#run-form"),
+  runRecordId: document.querySelector("#run-record-id"),
+  bitGrading: document.querySelector("#bit-grading"),
+  wellId: document.querySelector("#well-id"),
+  runDate: document.querySelector("#run-date"),
+  runDepth: document.querySelector("#run-depth"),
+  pullOutDate: document.querySelector("#pull-out-date"),
+  pullOutDepth: document.querySelector("#pull-out-depth"),
+  saveRunButton: document.querySelector("#save-run-button"),
+  cancelRunEdit: document.querySelector("#cancel-run-edit"),
+  runFormMessage: document.querySelector("#run-form-message"),
+  runsBody: document.querySelector("#admin-runs-body")
 };
 
 function showMessage(element, message, kind = "error") {
@@ -64,59 +79,128 @@ function addActionButton(cell, label, className, handler) {
   cell.append(button);
 }
 
-function renderRecords(records) {
-  elements.inventoryBody.replaceChildren();
-  elements.recordCount.textContent = `${records.length} ${records.length === 1 ? "record" : "records"}`;
+function formatNumber(value) {
+  if (value == null || value === "") return "—";
+  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(Number(value));
+}
 
-  if (!records.length) {
+function formatDate(value) {
+  if (!value) return "—";
+  return new Date(value).toLocaleString();
+}
+
+function toDatetimeLocal(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+function renderRecords() {
+  elements.inventoryBody.replaceChildren();
+  elements.recordCount.textContent = `${state.bits.length} ${state.bits.length === 1 ? "bit" : "bits"}`;
+
+  if (!state.bits.length) {
     const row = document.createElement("tr");
     const cell = appendCell(row, "No drill bits have been added yet.");
     cell.className = "empty-state";
-    cell.colSpan = 11;
+    cell.colSpan = 7;
     elements.inventoryBody.append(row);
     return;
   }
 
-  for (const record of records) {
+  for (const bit of state.bits) {
     const row = document.createElement("tr");
-    appendCell(row, record.bit_id || "ID not recorded", "BIT ID");
-    appendCell(row, record.sr_no, "SR NO");
-    appendCell(row, record.bit_size ? `${record.bit_size} in` : "—", "SIZE");
-    appendCell(row, record.bit_type, "TYPE");
-    appendCell(row, record.dull_gauge, "DULL GAUGE");
-    appendCell(row, record.rig, "RIG");
-    appendCell(row, record.taken_by, "TAKEN BY");
-    appendCell(row, record.taken_by_designation, "DESIGNATION");
-    appendCell(row, record.bit_hours, "BIT HOURS");
-    appendCell(row, record.remarks, "REMARKS");
+    appendCell(row, bit.bit_id || "ID not recorded", "BIT ID");
+    appendCell(row, bit.bit_size ? `${bit.bit_size} in` : "—", "SIZE");
+    appendCell(row, bit.bit_type, "TYPE");
+    appendCell(row, bit.dull_gauge, "DULL GAUGE");
+    appendCell(row, bit.rig, "CURRENT RIG");
+    appendCell(row, [bit.taken_by, bit.taken_by_designation].filter(Boolean).join(" — ") || "Not recorded", "TAKEN BY");
     const actions = document.createElement("td");
     actions.className = "admin-actions";
     actions.dataset.label = "ACTIONS";
-    addActionButton(actions, "Edit", "table-action", () => beginEdit(record));
-    addActionButton(actions, "Delete", "table-action danger-action", () => deleteRecord(record));
+    addActionButton(actions, "Edit", "table-action", () => beginEdit(bit));
+    addActionButton(actions, "Manage runs", "table-action", () => openRunManager(bit));
+    addActionButton(actions, "Delete", "table-action danger-action", () => deleteRecord(bit));
     row.append(actions);
     elements.inventoryBody.append(row);
   }
 }
 
+function renderRuns() {
+  elements.runsBody.replaceChildren();
+  const runs = state.runs
+    .filter((run) => run.drill_bit_id === state.selectedBit?.id)
+    .slice()
+    .sort((a, b) => new Date(a.run_date) - new Date(b.run_date));
+
+  if (!runs.length) {
+    const row = document.createElement("tr");
+    const cell = appendCell(row, "No run records for this bit.");
+    cell.className = "empty-state";
+    cell.colSpan = 10;
+    elements.runsBody.append(row);
+    return;
+  }
+
+  let cumulative = 0;
+  for (const run of runs) {
+    if (run.bit_run != null) cumulative += Number(run.bit_run);
+    const row = document.createElement("tr");
+    appendCell(row, run.bit_grading, "BIT GRADING");
+    appendCell(row, formatDate(run.run_date), "RUN DATE");
+    appendCell(row, formatNumber(run.run_depth), "RUN DEPTH");
+    appendCell(row, formatDate(run.pull_out_date), "PULL OUT DATE");
+    appendCell(row, formatNumber(run.pull_out_depth), "PULL OUT DEPTH");
+    appendCell(row, run.well_id, "WELL ID");
+    appendCell(row, run.bit_hours == null ? "—" : formatNumber(run.bit_hours), "BIT HOURS");
+    appendCell(row, formatNumber(run.bit_run), "BIT RUN");
+    appendCell(row, formatNumber(cumulative), "CUMULATIVE BIT RUN");
+    const actions = document.createElement("td");
+    actions.className = "admin-actions";
+    actions.dataset.label = "ACTIONS";
+    addActionButton(actions, "Edit", "table-action", () => beginRunEdit(run));
+    addActionButton(actions, "Delete", "table-action danger-action", () => deleteRun(run));
+    row.append(actions);
+    elements.runsBody.append(row);
+  }
+}
+
 async function loadRecords() {
   elements.recordCount.textContent = "Loading records…";
-  const { data, error } = await supabase
-    .from("drill_bits")
-    .select("id, sr_no, bit_id, rig, bit_type, bit_size, dull_gauge, bit_hours, taken_by, taken_by_designation, remarks")
-    .order("rig")
-    .order("sr_no", { ascending: true, nullsFirst: false })
-    .order("bit_type")
-    .order("bit_id");
+  const [bitsResult, runsResult] = await Promise.all([
+    supabase
+      .from("drill_bits")
+      .select("id, bit_id, rig, bit_type, bit_size, dull_gauge, taken_by, taken_by_designation, remarks")
+      .order("rig")
+      .order("bit_type")
+      .order("bit_id"),
+    supabase
+      .from("drill_bit_runs")
+      .select("id, drill_bit_id, bit_grading, run_date, run_depth, pull_out_date, pull_out_depth, well_id, bit_hours, bit_run")
+      .order("run_date", { ascending: true })
+  ]);
 
-  if (error) {
+  if (bitsResult.error || runsResult.error) {
+    const error = bitsResult.error || runsResult.error;
     showMessage(elements.workspaceMessage, `Could not load records: ${error.message}`);
     elements.recordCount.textContent = "Records unavailable";
     return;
   }
 
   showMessage(elements.workspaceMessage, "");
-  renderRecords(data || []);
+  state.bits = bitsResult.data || [];
+  state.runs = runsResult.data || [];
+  renderRecords();
+  if (state.selectedBit) {
+    state.selectedBit = state.bits.find((bit) => bit.id === state.selectedBit.id) || null;
+    if (state.selectedBit) {
+      elements.runManagerBit.textContent = state.selectedBit.bit_id || "ID not recorded";
+      renderRuns();
+    } else {
+      closeRunManager();
+    }
+  }
 }
 
 function gaugeToInput(value) {
@@ -140,17 +224,16 @@ function resetEditor() {
   showMessage(elements.formMessage, "");
 }
 
-function beginEdit(record) {
-  elements.recordId.value = record.id;
-  elements.bitId.value = record.bit_id || "";
-  elements.rig.value = record.rig;
-  elements.type.value = record.bit_type;
-  elements.size.value = record.bit_size;
-  elements.dullGauge.value = gaugeToInput(record.dull_gauge);
-  elements.hours.value = record.bit_hours ?? "";
-  elements.takenBy.value = record.taken_by || "";
-  elements.takenByDesignation.value = record.taken_by_designation || "";
-  elements.remarks.value = record.remarks || "";
+function beginEdit(bit) {
+  elements.recordId.value = bit.id;
+  elements.bitId.value = bit.bit_id || "";
+  elements.rig.value = bit.rig;
+  elements.type.value = bit.bit_type;
+  elements.size.value = bit.bit_size;
+  elements.dullGauge.value = gaugeToInput(bit.dull_gauge);
+  elements.takenBy.value = bit.taken_by || "";
+  elements.takenByDesignation.value = bit.taken_by_designation || "";
+  elements.remarks.value = bit.remarks || "";
   elements.formTitle.textContent = "Edit bit";
   elements.saveButton.textContent = "Save changes";
   elements.cancelEdit.hidden = false;
@@ -159,14 +242,12 @@ function beginEdit(record) {
 }
 
 function getFormRecord() {
-  const hours = elements.hours.value.trim();
   return {
     bit_id: elements.bitId.value.trim() || null,
     rig: elements.rig.value,
     bit_type: elements.type.value,
     bit_size: elements.size.value,
     dull_gauge: gaugeFromInput(elements.dullGauge.value),
-    bit_hours: hours === "" ? null : Number(hours),
     taken_by: elements.takenBy.value.trim() || null,
     taken_by_designation: elements.takenByDesignation.value.trim() || null,
     remarks: elements.remarks.value.trim() || null
@@ -188,26 +269,114 @@ async function saveRecord(event) {
     if (error) throw error;
 
     resetEditor();
-    showMessage(elements.formMessage, recordId ? "Record updated." : "Bit added.", "success");
+    showMessage(elements.formMessage, recordId ? "Bit updated." : "Bit added.", "success");
     await loadRecords();
   } catch (error) {
-    showMessage(elements.formMessage, `Could not save record: ${error.message}`);
+    showMessage(elements.formMessage, `Could not save bit: ${error.message}`);
   } finally {
     elements.saveButton.disabled = false;
   }
 }
 
-async function deleteRecord(record) {
-  const label = record.bit_id || `${record.bit_size} in ${record.bit_type}`;
-  if (!window.confirm(`Delete ${label}? This cannot be undone.`)) return;
+function resetRunEditor() {
+  elements.runForm.reset();
+  elements.runRecordId.value = "";
+  elements.saveRunButton.textContent = "Save run";
+  elements.cancelRunEdit.hidden = true;
+  showMessage(elements.runFormMessage, "");
+}
+
+function openRunManager(bit) {
+  state.selectedBit = bit;
+  elements.runManagerBit.textContent = bit.bit_id || "ID not recorded";
+  elements.runManager.hidden = false;
+  resetRunEditor();
+  renderRuns();
+  elements.runManager.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function closeRunManager() {
+  state.selectedBit = null;
+  elements.runManager.hidden = true;
+  resetRunEditor();
+}
+
+function beginRunEdit(run) {
+  elements.runRecordId.value = run.id;
+  elements.bitGrading.value = run.bit_grading || "";
+  elements.wellId.value = run.well_id || "";
+  elements.runDate.value = toDatetimeLocal(run.run_date);
+  elements.runDepth.value = run.run_depth ?? "";
+  elements.pullOutDate.value = toDatetimeLocal(run.pull_out_date);
+  elements.pullOutDepth.value = run.pull_out_depth ?? "";
+  elements.saveRunButton.textContent = "Save run changes";
+  elements.cancelRunEdit.hidden = false;
+  showMessage(elements.runFormMessage, "");
+  elements.runForm.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function getRunRecord() {
+  const pullOutDate = elements.pullOutDate.value;
+  const pullOutDepth = elements.pullOutDepth.value;
+  return {
+    drill_bit_id: state.selectedBit.id,
+    bit_grading: elements.bitGrading.value.trim() || null,
+    well_id: elements.wellId.value.trim() || null,
+    run_date: new Date(elements.runDate.value).toISOString(),
+    run_depth: Number(elements.runDepth.value),
+    pull_out_date: pullOutDate ? new Date(pullOutDate).toISOString() : null,
+    pull_out_depth: pullOutDepth === "" ? null : Number(pullOutDepth)
+  };
+}
+
+async function saveRun(event) {
+  event.preventDefault();
+  if (!state.selectedBit || !elements.runForm.reportValidity()) return;
+  elements.saveRunButton.disabled = true;
+  showMessage(elements.runFormMessage, "");
 
   try {
-    const { error } = await supabase.from("drill_bits").delete().eq("id", record.id);
+    const runId = elements.runRecordId.value;
+    const run = getRunRecord();
+    const operation = runId
+      ? supabase.from("drill_bit_runs").update(run).eq("id", runId).eq("drill_bit_id", state.selectedBit.id)
+      : supabase.from("drill_bit_runs").insert(run);
+    const { error } = await operation;
     if (error) throw error;
-    showMessage(elements.workspaceMessage, "Record deleted.", "success");
+
+    resetRunEditor();
+    showMessage(elements.runFormMessage, runId ? "Run updated." : "Run added.", "success");
     await loadRecords();
   } catch (error) {
-    showMessage(elements.workspaceMessage, `Could not delete record: ${error.message}`);
+    showMessage(elements.runFormMessage, `Could not save run: ${error.message}`);
+  } finally {
+    elements.saveRunButton.disabled = false;
+  }
+}
+
+async function deleteRun(run) {
+  if (!window.confirm("Delete this run record? This cannot be undone.")) return;
+  try {
+    const { error } = await supabase.from("drill_bit_runs").delete().eq("id", run.id);
+    if (error) throw error;
+    showMessage(elements.workspaceMessage, "Run deleted.", "success");
+    await loadRecords();
+  } catch (error) {
+    showMessage(elements.workspaceMessage, `Could not delete run: ${error.message}`);
+  }
+}
+
+async function deleteRecord(bit) {
+  const label = bit.bit_id || `${bit.bit_size} in ${bit.bit_type}`;
+  if (!window.confirm(`Delete ${label} and all its run history? This cannot be undone.`)) return;
+
+  try {
+    const { error } = await supabase.from("drill_bits").delete().eq("id", bit.id);
+    if (error) throw error;
+    showMessage(elements.workspaceMessage, "Bit and its run history deleted.", "success");
+    await loadRecords();
+  } catch (error) {
+    showMessage(elements.workspaceMessage, `Could not delete bit: ${error.message}`);
   }
 }
 
@@ -253,6 +422,9 @@ elements.loginForm.addEventListener("submit", async (event) => {
 elements.form.addEventListener("submit", saveRecord);
 elements.cancelEdit.addEventListener("click", resetEditor);
 elements.reload.addEventListener("click", loadRecords);
+elements.runForm.addEventListener("submit", saveRun);
+elements.cancelRunEdit.addEventListener("click", resetRunEditor);
+elements.closeRunManager.addEventListener("click", closeRunManager);
 elements.signOut.addEventListener("click", async () => {
   const { error } = await supabase.auth.signOut();
   if (error) {

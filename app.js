@@ -3,12 +3,11 @@ import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabas
 
 const REFRESH_INTERVAL_MS = 60 * 1000;
 const PREVIEW_LIMIT = 6;
-const RIG_NAMES = ["E-1400-17", "E-1400-7", "E-1400-5", "NG-1500-4", "NG-1500-8"];
 const supabase = isSupabaseConfigured
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
 
-const state = { records: [], loading: false, showAll: false };
+const state = { records: [], loading: false, showAll: false, expandedBitIds: new Set() };
 const elements = {
   body: document.querySelector("#inventory-body"),
   search: document.querySelector("#search-input"),
@@ -31,9 +30,20 @@ function escapeHtml(value) {
   })[char]);
 }
 
+function formatNumber(value) {
+  if (value == null || value === "") return "—";
+  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(Number(value));
+}
+
+function formatDate(value) {
+  if (!value) return "—";
+  return new Date(value).toLocaleString();
+}
+
 function conditionMarkup(value) {
-  const isOk = /^ok$/i.test(value.trim());
-  return `<span class="condition-badge ${isOk ? "condition-ok" : "condition-alert"}">${escapeHtml(value || "Not recorded")}</span>`;
+  const gauge = String(value || "Not recorded");
+  const isOk = /^ok$/i.test(gauge.trim());
+  return `<span class="condition-badge ${isOk ? "condition-ok" : "condition-alert"}">${escapeHtml(gauge)}</span>`;
 }
 
 function setConnectionStatus(label, connected) {
@@ -58,10 +68,51 @@ function updateSelect(select, values, label) {
 }
 
 function updateSelectors() {
-  updateSelect(elements.rig, RIG_NAMES, "All rigs");
+  updateSelect(elements.rig, state.records.map((record) => record.rig), "All rigs");
   updateSelect(elements.type, state.records.map((record) => record.type), "All bit types");
   updateSelect(elements.size, state.records.map((record) => record.size), "All sizes");
   elements.condition.disabled = state.records.length === 0;
+}
+
+function runMarkup(run, index) {
+  const grading = run.bitGrading || "Not recorded";
+  return `
+    <article class="run-entry">
+      <h4>Run ${index + 1}</h4>
+      <dl>
+        <div><dt>BIT GRADING</dt><dd>${escapeHtml(grading)}</dd></div>
+        <div><dt>RUN DATE</dt><dd>${escapeHtml(formatDate(run.runDate))}</dd></div>
+        <div><dt>RUN DEPTH</dt><dd>${escapeHtml(formatNumber(run.runDepth))}</dd></div>
+        <div><dt>PULL OUT DATE</dt><dd>${escapeHtml(formatDate(run.pullOutDate))}</dd></div>
+        <div><dt>PULL OUT DEPTH</dt><dd>${escapeHtml(formatNumber(run.pullOutDepth))}</dd></div>
+        <div><dt>WELL ID</dt><dd>${escapeHtml(run.wellId || "—")}</dd></div>
+        <div><dt>BIT HOURS</dt><dd>${escapeHtml(formatNumber(run.bitHours))}</dd></div>
+        <div><dt>BIT RUN</dt><dd>${escapeHtml(formatNumber(run.bitRun))}</dd></div>
+        <div><dt>CUMULATIVE BIT RUN</dt><dd>${escapeHtml(formatNumber(run.cumulativeBitRun))}</dd></div>
+      </dl>
+    </article>`;
+}
+
+function mobileRecordMarkup(record) {
+  return `
+    <details class="mobile-bit-details" data-bit-id="${escapeHtml(record.id)}" ${state.expandedBitIds.has(record.id) ? "open" : ""}>
+      <summary><span class="bit-id">${escapeHtml(record.bitId || "ID not recorded")}</span></summary>
+      <div class="mobile-bit-info">
+        <dl>
+          <div><dt>SIZE</dt><dd>${escapeHtml(record.size || "—")}${record.size ? " in" : ""}</dd></div>
+          <div><dt>TYPE</dt><dd>${escapeHtml(record.type || "—")}</dd></div>
+          <div><dt>DULL GAUGE</dt><dd>${conditionMarkup(record.dullGauge)}</dd></div>
+          <div><dt>BIT GRADING</dt><dd>${escapeHtml(record.bitGrading || "Not recorded")}</dd></div>
+          <div><dt>CURRENT RIG</dt><dd>${escapeHtml(record.rig || "Not recorded")}</dd></div>
+          <div><dt>TAKEN BY</dt><dd>${escapeHtml([record.takenBy, record.takenByDesignation].filter(Boolean).join(" — ") || "Not recorded")}</dd></div>
+          <div><dt>CUMULATIVE BIT RUN</dt><dd>${escapeHtml(formatNumber(record.cumulativeBitRun))}</dd></div>
+        </dl>
+        <div class="run-history">${record.runs.length
+          ? record.runs.map(runMarkup).join("")
+          : '<p class="no-runs">No run history recorded.</p>'}</div>
+        <p class="record-remarks"><strong>REMARKS</strong> ${escapeHtml(record.remarks || "—")}</p>
+      </div>
+    </details>`;
 }
 
 function render() {
@@ -72,16 +123,18 @@ function render() {
   const condition = elements.condition.value;
   const filtered = state.records.filter((record) => {
     const searchable = [
-      record.srNo,
       record.bitId,
       record.rig,
       record.type,
       record.size,
       record.dullGauge,
-      record.hours,
       record.takenBy,
       record.takenByDesignation,
-      record.remarks
+      record.remarks,
+      ...record.runs.flatMap((run) => [
+        run.bitGrading, run.runDate, run.runDepth, run.pullOutDate,
+        run.pullOutDepth, run.wellId, run.bitHours, run.bitRun
+      ])
     ].join(" ").toLowerCase();
     return (!query || searchable.includes(query))
       && (!rig || record.rig === rig)
@@ -91,7 +144,7 @@ function render() {
         ? /^ok$/i.test(record.dullGauge)
         : !/^ok$/i.test(record.dullGauge)));
   });
-  elements.resultCount.textContent = `${filtered.length} ${filtered.length === 1 ? "record" : "records"} shown`;
+  elements.resultCount.textContent = `${filtered.length} ${filtered.length === 1 ? "bit" : "bits"} shown`;
   if (filtered.length <= PREVIEW_LIMIT) state.showAll = false;
   const visible = state.showAll ? filtered : filtered.slice(0, PREVIEW_LIMIT);
   elements.showAll.hidden = filtered.length <= PREVIEW_LIMIT;
@@ -108,31 +161,74 @@ function render() {
 
   elements.body.innerHTML = visible.map((record) => `
     <tr>
-      <td class="bit-id" data-label="BIT ID">${escapeHtml(record.bitId || "ID not recorded")}</td>
-      <td data-label="SR NO">${escapeHtml(record.srNo || "—")}</td>
-      <td data-label="SIZE">${escapeHtml(record.size || "—")}${record.size ? " in" : ""}</td>
-      <td data-label="TYPE">${escapeHtml(record.type || "—")}</td>
-      <td data-label="DULL GAUGE">${conditionMarkup(record.dullGauge)}</td>
-      <td data-label="CURRENT RIG">${escapeHtml(record.rig || "Not recorded")}</td>
-      <td data-label="TAKEN BY">${escapeHtml([record.takenBy, record.takenByDesignation].filter(Boolean).join(" — ") || "Not recorded")}</td>
-      <td data-label="BIT HOURS">${escapeHtml(record.hours || "—")}</td>
-      <td data-label="REMARKS">${escapeHtml(record.remarks || "—")}</td>
+      <td class="mobile-card">${mobileRecordMarkup(record)}</td>
+      <td class="desktop-cell bit-id">${escapeHtml(record.bitId || "ID not recorded")}</td>
+      <td class="desktop-cell">${escapeHtml(record.size || "—")}${record.size ? " in" : ""}</td>
+      <td class="desktop-cell">${escapeHtml(record.type || "—")}</td>
+      <td class="desktop-cell">${conditionMarkup(record.dullGauge)}</td>
+      <td class="desktop-cell">${escapeHtml(record.bitGrading || "Not recorded")}</td>
+      <td class="desktop-cell">${escapeHtml(record.rig || "Not recorded")}</td>
+      <td class="desktop-cell">${escapeHtml([record.takenBy, record.takenByDesignation].filter(Boolean).join(" — ") || "Not recorded")}</td>
+      <td class="desktop-cell">${escapeHtml(formatNumber(record.cumulativeBitRun))}</td>
+      <td class="desktop-cell"><div class="run-history">${record.runs.length
+        ? record.runs.map(runMarkup).join("")
+        : '<p class="no-runs">No run history recorded.</p>'}</div>
+        <p class="record-remarks"><strong>REMARKS</strong> ${escapeHtml(record.remarks || "—")}</p>
+      </td>
     </tr>`).join("");
 }
 
-function setRecords(rows) {
-  state.records = rows.map((row) => ({
-    srNo: row.sr_no == null ? "" : String(row.sr_no),
-    bitId: row.bit_id || "",
-    rig: row.rig,
-    type: row.bit_type,
-    size: row.bit_size,
-    dullGauge: row.dull_gauge || "Not recorded",
-    hours: row.bit_hours == null ? "" : String(row.bit_hours),
-    takenBy: row.taken_by || "",
-    takenByDesignation: row.taken_by_designation || "",
-    remarks: row.remarks || ""
-  }));
+function setRecords(bits, runs) {
+  const runsByBit = new Map();
+  for (const row of runs) {
+    const run = {
+      id: row.id,
+      bitGrading: row.bit_grading || "",
+      runDate: row.run_date,
+      runDepth: row.run_depth,
+      pullOutDate: row.pull_out_date,
+      pullOutDepth: row.pull_out_depth,
+      wellId: row.well_id || "",
+      bitHours: row.bit_hours,
+      bitRun: row.bit_run
+    };
+    const associated = runsByBit.get(row.drill_bit_id) || [];
+    associated.push(run);
+    runsByBit.set(row.drill_bit_id, associated);
+  }
+
+  state.records = bits.map((row) => {
+    const bitRuns = (runsByBit.get(row.id) || [])
+      .sort((a, b) => new Date(a.runDate) - new Date(b.runDate));
+    let cumulativeBitRun = 0;
+    let hasBitRun = false;
+    for (const run of bitRuns) {
+      if (run.bitRun == null) {
+        run.cumulativeBitRun = hasBitRun ? cumulativeBitRun : null;
+        continue;
+      }
+      cumulativeBitRun += Number(run.bitRun);
+      hasBitRun = true;
+      run.cumulativeBitRun = cumulativeBitRun;
+    }
+
+    const latestGrading = bitRuns.slice().reverse().find((run) => run.bitGrading)?.bitGrading || "";
+    return {
+      id: row.id,
+      bitId: row.bit_id || "",
+      rig: row.rig || "",
+      type: row.bit_type || "",
+      size: row.bit_size || "",
+      dullGauge: row.dull_gauge || "Not recorded",
+      bitGrading: latestGrading,
+      takenBy: row.taken_by || "",
+      takenByDesignation: row.taken_by_designation || "",
+      remarks: row.remarks || "",
+      runs: bitRuns,
+      cumulativeBitRun: hasBitRun ? cumulativeBitRun : null
+    };
+  });
+
   elements.updated.textContent = new Date().toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit"
@@ -153,28 +249,33 @@ async function loadInventory() {
   try {
     if (!supabase) {
       setConnectionStatus("Database not configured", false);
-      setRecords([]);
+      setRecords([], []);
       elements.updated.textContent = "—";
       showNotice("Connect this site to Supabase by adding the project URL and publishable key to supabase-config.js.");
       return;
     }
 
     setConnectionStatus("Loading inventory", false);
-    const { data, error } = await supabase
-      .from("drill_bits")
-      .select("sr_no, bit_id, rig, bit_type, bit_size, dull_gauge, bit_hours, taken_by, taken_by_designation, remarks")
-      .order("rig")
-      .order("sr_no", { ascending: true, nullsFirst: false })
-      .order("bit_type")
-      .order("bit_id");
+    const [bitsResult, runsResult] = await Promise.all([
+      supabase
+        .from("drill_bits")
+        .select("id, bit_id, rig, bit_type, bit_size, dull_gauge, taken_by, taken_by_designation, remarks")
+        .order("rig")
+        .order("bit_type")
+        .order("bit_id"),
+      supabase
+        .from("drill_bit_runs")
+        .select("id, drill_bit_id, bit_grading, run_date, run_depth, pull_out_date, pull_out_depth, well_id, bit_hours, bit_run")
+    ]);
 
-    if (error) throw error;
-    setRecords(data || []);
+    if (bitsResult.error) throw bitsResult.error;
+    if (runsResult.error) throw runsResult.error;
+    setRecords(bitsResult.data || [], runsResult.data || []);
     setConnectionStatus("Inventory live", true);
     elements.notice.hidden = true;
   } catch (error) {
     setConnectionStatus("Database unavailable", false);
-    if (!state.records.length) setRecords([]);
+    if (!state.records.length) setRecords([], []);
     showNotice(`Could not load inventory: ${error.message}`);
   } finally {
     state.loading = false;
@@ -183,6 +284,12 @@ async function loadInventory() {
 }
 
 elements.search.addEventListener("input", render);
+elements.body.addEventListener("toggle", (event) => {
+  const details = event.target;
+  if (!(details instanceof HTMLDetailsElement) || !details.matches(".mobile-bit-details")) return;
+  if (details.open) state.expandedBitIds.add(details.dataset.bitId);
+  else state.expandedBitIds.delete(details.dataset.bitId);
+}, true);
 for (const select of [elements.rig, elements.type, elements.size, elements.condition]) {
   select.addEventListener("change", render);
 }
