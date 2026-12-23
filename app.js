@@ -50,8 +50,13 @@ function formatDate(value) {
 function conditionMarkup(value) {
   const gauge = String(value || "Not recorded");
   const amount = dullGaugeValue(gauge);
-  const isOk = amount !== null && amount <= 6;
-  const className = amount === null ? "condition-unknown" : isOk ? "condition-ok" : "condition-alert";
+  const className = amount === null
+    ? "condition-unknown"
+    : amount === 0
+      ? "condition-ok"
+      : amount <= 6
+        ? "condition-warning"
+        : "condition-alert";
   return `<span class="condition-badge ${className}">${escapeHtml(gauge)}</span>`;
 }
 
@@ -109,22 +114,26 @@ function runMarkup(run, index) {
 }
 
 function updateCharts() {
-  const ok = state.records.filter((record) => {
+  const ok = state.records.filter((record) => dullGaugeValue(record.dullGauge) === 0).length;
+  const warning = state.records.filter((record) => {
     const value = dullGaugeValue(record.dullGauge);
-    return value !== null && value <= 6;
+    return value !== null && value > 0 && value <= 6;
   }).length;
   const fault = state.records.filter((record) => dullGaugeValue(record.dullGauge) > 6).length;
-  const unknown = state.records.length - ok - fault;
+  const unknown = state.records.length - ok - warning - fault;
   const chart = document.querySelector("#condition-chart");
   if (chart) {
     const total = state.records.length || 1;
     const okAngle = ok / total * 360;
-    const faultAngle = (ok + fault) / total * 360;
+    const warningAngle = (ok + warning) / total * 360;
+    const faultAngle = (ok + warning + fault) / total * 360;
     chart.style.setProperty("--ok-angle", `${okAngle}deg`);
+    chart.style.setProperty("--warning-angle", `${warningAngle}deg`);
     chart.style.setProperty("--fault-angle", `${faultAngle}deg`);
-    chart.setAttribute("aria-label", `${ok} OK, ${fault} fault, ${unknown} not recorded`);
+    chart.setAttribute("aria-label", `${ok} OK, ${warning} warning, ${fault} fault, ${unknown} not recorded`);
     document.querySelector("#condition-legend").innerHTML = [
-      ["OK (0–6/16)", ok, "legend-ok"],
+      ["OK", ok, "legend-ok"],
+      ["Dull (1–6/16)", warning, "legend-warning"],
       ["Fault (>6/16)", fault, "legend-fault"],
       ["Not recorded", unknown, "legend-unknown"]
     ].map(([label, count, className]) => `<li><span class="${className}"></span><span>${label}</span><strong>${count}</strong></li>`).join("");

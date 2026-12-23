@@ -368,7 +368,12 @@ body, .summary-card, .inventory-panel, .recent-panel, .analytics-card, .editor-c
   width: 136px;
   height: 136px;
   border-radius: 50%;
-  background: conic-gradient(var(--green) 0 var(--ok-angle), #c74735 var(--ok-angle) var(--fault-angle), #89969e var(--fault-angle) 360deg);
+  background: conic-gradient(
+    var(--green) 0 var(--ok-angle),
+    #e2b627 var(--ok-angle) var(--warning-angle),
+    #c74735 var(--warning-angle) var(--fault-angle),
+    #89969e var(--fault-angle) 360deg
+  );
   position: relative;
 }
 .donut-chart::after { content: ""; position: absolute; inset: 25px; border-radius: inherit; background: var(--surface); }
@@ -377,8 +382,10 @@ body, .summary-card, .inventory-panel, .recent-panel, .analytics-card, .editor-c
 .chart-legend strong { font-size: 15px; font-variant-numeric: tabular-nums; }
 .chart-legend li > span:first-child { width: 10px; height: 10px; border-radius: 50%; }
 .legend-ok { background: var(--green); }
+.legend-warning { background: #e2b627; }
 .legend-fault { background: #c74735; }
 .legend-unknown { background: #89969e; }
+.condition-warning { color: var(--amber); background: var(--amber-bg); }
 .rig-chart { display: grid; gap: 13px; }
 .rig-chart-row { display: grid; grid-template-columns: minmax(90px, 130px) minmax(50px, 1fr) 25px; align-items: center; gap: 10px; font-size: 12px; }
 .rig-chart-row > span { overflow-wrap: anywhere; font-weight: 700; }
