@@ -19,7 +19,6 @@ const elements = {
   form: document.querySelector("#bit-form"),
   recordId: document.querySelector("#record-id"),
   initialRunSection: document.querySelector("#initial-run-section"),
-  initialBitGrading: document.querySelector("#initial-bit-grading"),
   initialWellId: document.querySelector("#initial-well-id"),
   initialRunDate: document.querySelector("#initial-run-date"),
   initialRunDepth: document.querySelector("#initial-run-depth"),
@@ -32,8 +31,8 @@ const elements = {
   type: document.querySelector("#bit-type"),
   size: document.querySelector("#bit-size"),
   dullGauge: document.querySelector("#dull-gauge"),
-  takenBy: document.querySelector("#taken-by"),
-  takenByDesignation: document.querySelector("#taken-by-designation"),
+  bitGradingMaster: document.querySelector("#bit-grading-master"),
+  employeeCpf: document.querySelector("#employee-cpf"),
   remarks: document.querySelector("#remarks"),
   formTitle: document.querySelector("#form-title"),
   saveButton: document.querySelector("#save-button"),
@@ -95,7 +94,10 @@ function formatNumber(value) {
 
 function formatDate(value) {
   if (!value) return "—";
-  return new Date(value).toLocaleString();
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).format(new Date(value));
 }
 
 function toDatetimeLocal(value) {
@@ -112,7 +114,7 @@ function renderRecords() {
     const row = document.createElement("tr");
     const cell = appendCell(row, "No drill bits have been added yet.");
     cell.className = "empty-state";
-    cell.colSpan = 7;
+    cell.colSpan = 8;
     elements.inventoryBody.append(row);
     return;
   }
@@ -124,7 +126,8 @@ function renderRecords() {
     appendCell(row, bit.bit_type, "TYPE");
     appendCell(row, bit.dull_gauge, "DULL GAUGE");
     appendCell(row, bit.rig, "CURRENT RIG");
-    appendCell(row, [bit.taken_by, bit.taken_by_designation].filter(Boolean).join(" — ") || "Not recorded", "TAKEN BY");
+    appendCell(row, bit.bit_grading || "Not recorded", "BIT GRADING");
+    appendCell(row, bit.employee_cpf || "Not recorded", "EMPLOYEE CPF");
     const actions = document.createElement("td");
     actions.className = "admin-actions";
     actions.dataset.label = "ACTIONS";
@@ -180,7 +183,7 @@ async function loadRecords() {
   const [bitsResult, runsResult] = await Promise.all([
     supabase
       .from("drill_bits")
-      .select("id, bit_id, rig, bit_type, bit_size, dull_gauge, taken_by, taken_by_designation, remarks")
+      .select("id, bit_id, rig, bit_type, bit_size, dull_gauge, bit_grading, employee_cpf, remarks")
       .order("rig")
       .order("bit_type")
       .order("bit_id"),
@@ -245,8 +248,8 @@ function beginEdit(bit) {
   elements.type.value = bit.bit_type;
   elements.size.value = bit.bit_size;
   elements.dullGauge.value = gaugeToInput(bit.dull_gauge);
-  elements.takenBy.value = bit.taken_by || "";
-  elements.takenByDesignation.value = bit.taken_by_designation || "";
+  elements.bitGradingMaster.value = bit.bit_grading || "";
+  elements.employeeCpf.value = bit.employee_cpf || "";
   elements.remarks.value = bit.remarks || "";
   elements.formTitle.textContent = "Edit bit";
   elements.saveButton.textContent = "Save changes";
@@ -257,7 +260,6 @@ function beginEdit(bit) {
 
 function hasInitialRunDetails() {
   return [
-    elements.initialBitGrading.value,
     elements.initialWellId.value,
     elements.initialRunDate.value,
     elements.initialRunDepth.value,
@@ -307,8 +309,8 @@ function getFormRecord() {
     bit_type: elements.type.value,
     bit_size: elements.size.value,
     dull_gauge: gaugeFromInput(elements.dullGauge.value),
-    taken_by: elements.takenBy.value.trim() || null,
-    taken_by_designation: elements.takenByDesignation.value.trim() || null,
+    bit_grading: elements.bitGradingMaster.value.trim() || null,
+    employee_cpf: elements.employeeCpf.value.trim() || null,
     remarks: elements.remarks.value.trim() || null
   };
 }
@@ -316,7 +318,7 @@ function getFormRecord() {
 function getInitialRunRecord(bitId) {
   return {
     drill_bit_id: bitId,
-    bit_grading: elements.initialBitGrading.value.trim() || null,
+    bit_grading: elements.bitGradingMaster.value.trim() || null,
     well_id: elements.initialWellId.value.trim() || null,
     run_date: new Date(elements.initialRunDate.value).toISOString(),
     run_depth: Number(elements.initialRunDepth.value),
@@ -542,7 +544,6 @@ elements.loginForm.addEventListener("submit", async (event) => {
 
 elements.form.addEventListener("submit", saveRecord);
 for (const input of [
-  elements.initialBitGrading,
   elements.initialWellId,
   elements.initialRunDate,
   elements.initialRunDepth,

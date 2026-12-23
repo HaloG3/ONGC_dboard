@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111820">
+    <meta name="description" content="Search and browse the complete ONGC Ankleshwar drill bit inventory.">
+    <title>All Drill Bits | ONGC Ankleshwar</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="theme.js"></script>
+    <script type="module" src="help.js"></script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body data-page="all-bits">
+    <header class="topbar">
+      <a class="brand" href="index.html" aria-label="Return to inventory dashboard">
+        <span class="brand-mark" aria-hidden="true">ONGC</span>
+        <span class="brand-copy"><strong>DRILL BIT TRACKER</strong><span>ANKLESHWAR ASSET</span></span>
+      </a>
+      <div class="topbar-right">
+        <span class="live-indicator" aria-live="polite"><span class="live-dot" id="connection-dot"></span><span id="connection-label">Connecting to inventory</span></span>
+        <button class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><span aria-hidden="true">☾</span></button>
+        <button class="refresh-button" id="refresh-button" type="button" aria-label="Refresh inventory"><span aria-hidden="true">↻</span><span>Refresh</span></button>
+      </div>
+    </header>
+    <main>
+      <section class="page-heading" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">FIELD EQUIPMENT / FULL REGISTER</p>
+          <h1 id="page-title">All drill bits</h1>
+          <p class="page-subtitle">Search, filter, and review the complete inventory and run history.</p>
+        </div>
+        <p class="updated-label">LAST UPDATED <strong id="updated-at">—</strong></p>
+      </section>
+      <section class="notice" id="data-notice" role="status" hidden></section>
+      <section class="summary-grid" aria-label="Inventory summary">
+        <article class="summary-card"><span class="summary-label">TOTAL BITS</span><strong class="summary-value" id="total-count">—</strong><span class="summary-note">in this inventory</span></article>
+        <article class="summary-card"><span class="summary-label">ON RIG</span><strong class="summary-value" id="on-rig-count">—</strong><span class="summary-note">with a recorded location</span></article>
+        <article class="summary-card"><span class="summary-label">DULL GAUGE FAULTS</span><strong class="summary-value" id="alert-count">—</strong><span class="summary-note">greater than 6/16</span></article>
+        <article class="summary-card"><span class="summary-label">RIGS</span><strong class="summary-value" id="rig-count">—</strong><span class="summary-note">represented in inventory</span></article>
+      </section>
+      <section class="inventory-panel search-results-panel" id="search-results-panel" aria-labelledby="inventory-title">
+        <div class="panel-heading">
+          <div><h2 id="inventory-title">Bit register</h2><p id="result-count">All equipment records</p></div>
+          <label class="search-box"><span class="visually-hidden">Search inventory</span><span class="search-icon" aria-hidden="true">⌕</span><input id="search-input" type="search" placeholder="Search bit ID, rig, well…" autocomplete="off"></label>
+        </div>
+        <div class="filters" aria-label="Filter inventory">
+          <label><span class="visually-hidden">Filter by rig</span><select id="rig-filter"><option value="">All rigs</option></select></label>
+          <label><span class="visually-hidden">Filter by bit type</span><select id="type-filter"><option value="">All bit types</option></select></label>
+          <label><span class="visually-hidden">Filter by size</span><select id="size-filter"><option value="">All sizes</option></select></label>
+          <label><span class="visually-hidden">Filter by dull gauge</span><select id="condition-filter"><option value="">All conditions</option><option value="fault">Dull gauge fault (&gt;6/16)</option><option value="ok">Dull gauge OK (0–6/16)</option></select></label>
+          <button class="clear-button" id="clear-filters" type="button">Clear filters</button>
+        </div>
+        <div class="table-wrap">
+          <table class="inventory-table">
+            <thead><tr><th scope="col">BIT ID</th><th scope="col">SIZE</th><th scope="col">TYPE</th><th scope="col">DULL GAUGE</th><th scope="col">BIT GRADING</th><th scope="col">CURRENT RIG</th><th scope="col">EMPLOYEE CPF</th><th scope="col">CUMULATIVE BIT RUN</th><th scope="col">RUN HISTORY</th></tr></thead>
+            <tbody id="inventory-body"><tr><td class="empty-state" colspan="9">Loading inventory…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+    <div class="utility-actions">
+      <button class="utility-button" id="help-button" type="button" aria-haspopup="dialog" aria-controls="help-dialog">Help</button>
+    </div>
+    <dialog class="help-dialog" id="help-dialog" aria-labelledby="help-title">
+      <div class="help-dialog-heading"><h2 id="help-title">Quick help</h2><button class="secondary-button" id="close-help-button" type="button" aria-label="Close help">Close</button></div>
+      <section><h3>Search and filters</h3><p>Search matches bit ID, rig, well, type, grading, and remarks. Combine it with rig, type, size, or dull-gauge filters; use Clear filters to reset. Results sort by rig, type, then bit ID.</p></section>
+      <section><h3>How to enter drill bit grading</h3><p>Use the 8-part IADC format, for example <strong>0-0-ER-C/N-X-IN-TD</strong>.</p><div class="help-table-wrap"><table class="help-grading-table"><thead><tr><th>Column</th><th>Field</th><th>Format</th></tr></thead><tbody><tr><td>1</td><td>Inner cutting structure</td><td>0–8 (0 = no wear, 8 = total loss)</td></tr><tr><td>2</td><td>Outer cutting structure</td><td>0–8</td></tr><tr><td>3</td><td>Dull characteristic</td><td>Two-letter code (e.g., WT, ER, LC)</td></tr><tr><td>4</td><td>Location</td><td>N, M, G, A for cones; C, N, T, S, G for PDC</td></tr><tr><td>5</td><td>Bearing/Seal</td><td>0–8 or E/F/N; X for fixed cutter</td></tr><tr><td>6</td><td>Gauge</td><td>IN or number in 1/16ths of an inch</td></tr><tr><td>7</td><td>Other characteristics</td><td>Two-letter code</td></tr><tr><td>8</td><td>Reason pulled</td><td>Code (e.g., TD, FM, DP)</td></tr></tbody></table></div></section>
+      <section><h3>Required and optional</h3><p>Rig, bit type, and size are required. Bit ID, employee CPF, grading, well ID, pull-out details, and remarks are optional. A run needs its run date/time and depth; hours and bit run are calculated.</p></section>
+      <section class="help-contact"><h3>Need more help?</h3><p>Call the warehouse operator:</p><a href="tel:7850814341" aria-label="Call warehouse operator at 7850814341">Call 7850814341</a></section>
+    </dialog>
+    <button class="back-to-top" id="back-to-top" type="button" aria-label="Return to top" title="Return to top">↑</button>
+    <footer><span>ONGC ANKLESHWAR ASSET <span class="footer-divider">/</span> DRILL BIT REGISTER</span><span><a href="index.html">Back to dashboard</a> · Public inventory is read-only.</span></footer>
+  </body>
+</html>

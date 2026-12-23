@@ -5,6 +5,8 @@ create table if not exists public.drill_bits (
   bit_type text not null,
   bit_size text not null,
   dull_gauge text not null default 'Not recorded',
+  bit_grading text,
+  employee_cpf text,
   taken_by text,
   taken_by_designation text,
   remarks text,
@@ -13,6 +15,8 @@ create table if not exists public.drill_bits (
 );
 
 alter table public.drill_bits
+  add column if not exists bit_grading text,
+  add column if not exists employee_cpf text,
   add column if not exists taken_by_designation text,
   add column if not exists remarks text;
 

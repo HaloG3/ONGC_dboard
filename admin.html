@@ -7,6 +7,7 @@
     <meta name="description" content="Secure administration for the ONGC Ankleshwar drill bit inventory.">
     <title>Admin | Drill Bit Tracker</title>
     <link rel="stylesheet" href="styles.css">
+    <script type="module" src="theme.js"></script>
     <script type="module" src="admin.js"></script>
   </head>
   <body>
@@ -18,7 +19,10 @@
           <span>ANKLESHWAR ASSET</span>
         </span>
       </a>
-      <a class="back-link" href="index.html">View inventory</a>
+      <div class="topbar-right admin-topbar-actions">
+        <button class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><span aria-hidden="true">☾</span></button>
+        <a class="back-link" href="index.html">View inventory</a>
+      </div>
     </header>
 
     <main class="admin-main">
@@ -74,11 +78,7 @@
             <input id="record-id" name="record-id" type="hidden">
             <div class="form-grid">
               <label class="form-field">
-                <span>Bit ID <small>Optional</small></span>
-                <input id="bit-id" name="bit-id" type="text" maxlength="120" autocomplete="off">
-              </label>
-              <label class="form-field">
-                <span>Rig / location</span>
+                <span>Rig / warehouse</span>
                 <select id="rig" name="rig" required>
                   <option value="">Select a rig</option>
                   <option>E-1400-17</option>
@@ -111,12 +111,16 @@
                 <input id="dull-gauge" name="dull-gauge" type="number" min="0" max="16" step="1" inputmode="numeric" placeholder="0–16">
               </label>
               <label class="form-field">
-                <span>Employee name <small>Optional</small></span>
-                <input id="taken-by" name="taken-by" type="text" maxlength="120" autocomplete="name">
+                <span>Bit grading <small>Optional · IADC 8-part code</small></span>
+                <input id="bit-grading-master" name="bit-grading-master" type="text" maxlength="40" placeholder="0-0-ER-C/N-X-IN-TD" autocomplete="off">
               </label>
               <label class="form-field">
-                <span>Employee designation <small>Optional</small></span>
-                <input id="taken-by-designation" name="taken-by-designation" type="text" maxlength="120" autocomplete="off">
+                <span>Bit ID <small>Optional</small></span>
+                <input id="bit-id" name="bit-id" type="text" maxlength="120" autocomplete="off">
+              </label>
+              <label class="form-field">
+                <span>Employee CPF number <small>Optional</small></span>
+                <input id="employee-cpf" name="employee-cpf" type="text" maxlength="32" inputmode="numeric" autocomplete="off">
               </label>
               <label class="form-field form-field-wide">
                 <span>Remarks <small>Optional</small></span>
@@ -128,28 +132,24 @@
               <p>Enter a run now, or add multiple runs later with Manage runs. Bit hours and bit run are calculated from the timestamps and depths.</p>
               <div class="form-grid">
                 <label class="form-field">
-                  <span>Bit grading</span>
-                  <input id="initial-bit-grading" name="initial-bit-grading" type="text" maxlength="120">
-                </label>
-                <label class="form-field">
-                  <span>Well ID</span>
+                  <span>Well ID <small>Optional</small></span>
                   <input id="initial-well-id" name="initial-well-id" type="text" maxlength="120">
-                </label>
-                <label class="form-field">
-                  <span>Run date and time</span>
-                  <input id="initial-run-date" name="initial-run-date" type="datetime-local">
                 </label>
                 <label class="form-field">
                   <span>Run depth</span>
                   <input id="initial-run-depth" name="initial-run-depth" type="number" min="0" step="0.01" inputmode="decimal">
                 </label>
                 <label class="form-field">
-                  <span>Pull out date and time <small>Optional until the run ends</small></span>
-                  <input id="initial-pull-out-date" name="initial-pull-out-date" type="datetime-local">
+                  <span>Run date and time <small>Local time</small></span>
+                  <input id="initial-run-date" name="initial-run-date" type="datetime-local">
                 </label>
                 <label class="form-field">
                   <span>Pull out depth <small>Optional until the run ends</small></span>
                   <input id="initial-pull-out-depth" name="initial-pull-out-depth" type="number" min="0" step="0.01" inputmode="decimal">
+                </label>
+                <label class="form-field">
+                  <span>Pull out date and time <small>Optional until the run ends · Local time</small></span>
+                  <input id="initial-pull-out-date" name="initial-pull-out-date" type="datetime-local">
                 </label>
                 <label class="form-field">
                   <span>Bit hours <small>Calculated from timestamps</small></span>
@@ -186,12 +186,13 @@
                   <th scope="col">TYPE</th>
                   <th scope="col">DULL GAUGE</th>
                   <th scope="col">RIG</th>
-                  <th scope="col">TAKEN BY</th>
+                  <th scope="col">BIT GRADING</th>
+                  <th scope="col">EMPLOYEE CPF</th>
                   <th scope="col">ACTIONS</th>
                 </tr>
               </thead>
               <tbody id="admin-inventory-body">
-                <tr><td class="empty-state" colspan="7">Loading records…</td></tr>
+                <tr><td class="empty-state" colspan="8">Loading records…</td></tr>
               </tbody>
             </table>
           </div>
@@ -217,7 +218,7 @@
                 <input id="well-id" name="well-id" type="text" maxlength="120">
               </label>
               <label class="form-field">
-                <span>Run date and time</span>
+                <span>Run date and time <small>Local time</small></span>
                 <input id="run-date" name="run-date" type="datetime-local" required>
               </label>
               <label class="form-field">
@@ -225,12 +226,12 @@
                 <input id="run-depth" name="run-depth" type="number" min="0" step="0.01" inputmode="decimal" required>
               </label>
               <label class="form-field">
-                <span>Pull out date and time <small>Optional until the run ends</small></span>
-                <input id="pull-out-date" name="pull-out-date" type="datetime-local">
-              </label>
-              <label class="form-field">
                 <span>Pull out depth <small>Optional until the run ends</small></span>
                 <input id="pull-out-depth" name="pull-out-depth" type="number" min="0" step="0.01" inputmode="decimal">
+              </label>
+              <label class="form-field">
+                <span>Pull out date and time <small>Optional until the run ends · Local time</small></span>
+                <input id="pull-out-date" name="pull-out-date" type="datetime-local">
               </label>
             </div>
             <div class="form-actions">

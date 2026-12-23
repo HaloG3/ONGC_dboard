@@ -2,12 +2,12 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabase-config.js";
 
 const REFRESH_INTERVAL_MS = 60 * 1000;
-const PREVIEW_LIMIT = 6;
 const supabase = isSupabaseConfigured
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
 
-const state = { records: [], loading: false, showAll: false, expandedBitIds: new Set() };
+const state = { records: [], loading: false, recentIndex: 0, expandedBitIds: new Set() };
+const isAllBitsPage = document.body.dataset.page === "all-bits";
 const elements = {
   body: document.querySelector("#inventory-body"),
   search: document.querySelector("#search-input"),
@@ -21,7 +21,11 @@ const elements = {
   connection: document.querySelector("#connection-label"),
   connectionDot: document.querySelector("#connection-dot"),
   refresh: document.querySelector("#refresh-button"),
-  showAll: document.querySelector("#show-all-button")
+  results: document.querySelector("#search-results-panel"),
+  recentCard: document.querySelector("#recent-bit-card"),
+  recentPosition: document.querySelector("#recent-position"),
+  previous: document.querySelector("#recent-previous"),
+  next: document.querySelector("#recent-next")
 };
 
 function escapeHtml(value) {
@@ -37,13 +41,24 @@ function formatNumber(value) {
 
 function formatDate(value) {
   if (!value) return "—";
-  return new Date(value).toLocaleString();
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).format(new Date(value));
 }
 
 function conditionMarkup(value) {
   const gauge = String(value || "Not recorded");
-  const isOk = /^ok$/i.test(gauge.trim());
-  return `<span class="condition-badge ${isOk ? "condition-ok" : "condition-alert"}">${escapeHtml(gauge)}</span>`;
+  const amount = dullGaugeValue(gauge);
+  const isOk = amount !== null && amount <= 6;
+  const className = amount === null ? "condition-unknown" : isOk ? "condition-ok" : "condition-alert";
+  return `<span class="condition-badge ${className}">${escapeHtml(gauge)}</span>`;
+}
+
+function dullGaugeValue(value) {
+  if (/^ok$/i.test(String(value || "").trim())) return 0;
+  const match = /^f?(\d+)(?:\/16)?$/i.exec(String(value || "").trim());
+  return match ? Number(match[1]) : null;
 }
 
 function setConnectionStatus(label, connected) {
@@ -93,6 +108,72 @@ function runMarkup(run, index) {
     </article>`;
 }
 
+function updateCharts() {
+  const ok = state.records.filter((record) => {
+    const value = dullGaugeValue(record.dullGauge);
+    return value !== null && value <= 6;
+  }).length;
+  const fault = state.records.filter((record) => dullGaugeValue(record.dullGauge) > 6).length;
+  const unknown = state.records.length - ok - fault;
+  const chart = document.querySelector("#condition-chart");
+  if (chart) {
+    const total = state.records.length || 1;
+    const okAngle = ok / total * 360;
+    const faultAngle = (ok + fault) / total * 360;
+    chart.style.setProperty("--ok-angle", `${okAngle}deg`);
+    chart.style.setProperty("--fault-angle", `${faultAngle}deg`);
+    chart.setAttribute("aria-label", `${ok} OK, ${fault} fault, ${unknown} not recorded`);
+    document.querySelector("#condition-legend").innerHTML = [
+      ["OK (0–6/16)", ok, "legend-ok"],
+      ["Fault (>6/16)", fault, "legend-fault"],
+      ["Not recorded", unknown, "legend-unknown"]
+    ].map(([label, count, className]) => `<li><span class="${className}"></span><span>${label}</span><strong>${count}</strong></li>`).join("");
+  }
+
+  const rigCounts = new Map();
+  for (const record of state.records) {
+    if (record.rig) rigCounts.set(record.rig, (rigCounts.get(record.rig) || 0) + 1);
+  }
+  const rigChart = document.querySelector("#rig-chart");
+  if (rigChart) {
+    const maximum = Math.max(1, ...rigCounts.values());
+    rigChart.innerHTML = rigCounts.size
+      ? [...rigCounts].sort(([a], [b]) => a.localeCompare(b)).map(([rig, count]) => `
+        <div class="rig-chart-row">
+          <span>${escapeHtml(rig)}</span>
+          <div class="rig-chart-track"><span style="width:${count / maximum * 100}%"></span></div>
+          <strong>${count}</strong>
+        </div>`).join("")
+      : '<p class="no-runs">No rig data recorded.</p>';
+  }
+}
+
+function renderRecentBit() {
+  if (!elements.recentCard) return;
+  const newestFirst = state.records.slice().sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  if (!newestFirst.length) {
+    elements.recentCard.innerHTML = '<p class="empty-state">No drill bits have been added yet.</p>';
+    elements.recentPosition.textContent = "The latest bit will appear here";
+    elements.previous.disabled = true;
+    elements.next.disabled = true;
+    return;
+  }
+
+  state.recentIndex = (state.recentIndex + newestFirst.length) % newestFirst.length;
+  const record = newestFirst[state.recentIndex];
+  elements.recentPosition.textContent = `${state.recentIndex + 1} of ${newestFirst.length} · newest first`;
+  elements.previous.disabled = newestFirst.length < 2;
+  elements.next.disabled = newestFirst.length < 2;
+  elements.recentCard.innerHTML = `
+    <div class="recent-bit-id"><span>BIT ID</span><strong>${escapeHtml(record.bitId || "ID not recorded")}</strong></div>
+    <div class="recent-bit-facts">
+      <div><span>RIG</span><strong>${escapeHtml(record.rig || "—")}</strong></div>
+      <div><span>TYPE / SIZE</span><strong>${escapeHtml(record.type || "—")} · ${escapeHtml(record.size || "—")} in</strong></div>
+      <div><span>DULL GAUGE</span>${conditionMarkup(record.dullGauge)}</div>
+      <div><span>BIT GRADING</span><strong>${escapeHtml(record.bitGrading || "Not recorded")}</strong></div>
+    </div>`;
+}
+
 function mobileRecordMarkup(record) {
   return `
     <details class="mobile-bit-details" data-bit-id="${escapeHtml(record.id)}" ${state.expandedBitIds.has(record.id) ? "open" : ""}>
@@ -104,7 +185,7 @@ function mobileRecordMarkup(record) {
           <div><dt>DULL GAUGE</dt><dd>${conditionMarkup(record.dullGauge)}</dd></div>
           <div><dt>BIT GRADING</dt><dd>${escapeHtml(record.bitGrading || "Not recorded")}</dd></div>
           <div><dt>CURRENT RIG</dt><dd>${escapeHtml(record.rig || "Not recorded")}</dd></div>
-          <div><dt>TAKEN BY</dt><dd>${escapeHtml([record.takenBy, record.takenByDesignation].filter(Boolean).join(" — ") || "Not recorded")}</dd></div>
+          <div><dt>EMPLOYEE CPF</dt><dd>${escapeHtml(record.employeeCpf || "Not recorded")}</dd></div>
           <div><dt>CUMULATIVE BIT RUN</dt><dd>${escapeHtml(formatNumber(record.cumulativeBitRun))}</dd></div>
         </dl>
         <div class="run-history">${record.runs.length
@@ -128,8 +209,8 @@ function render() {
       record.type,
       record.size,
       record.dullGauge,
-      record.takenBy,
-      record.takenByDesignation,
+      record.bitGrading,
+      record.employeeCpf,
       record.remarks,
       ...record.runs.flatMap((run) => [
         run.bitGrading, run.runDate, run.runDepth, run.pullOutDate,
@@ -141,15 +222,12 @@ function render() {
       && (!type || record.type === type)
       && (!size || record.size === size)
       && (!condition || (condition === "ok"
-        ? /^ok$/i.test(record.dullGauge)
-        : !/^ok$/i.test(record.dullGauge)));
+        ? dullGaugeValue(record.dullGauge) !== null && dullGaugeValue(record.dullGauge) <= 6
+        : dullGaugeValue(record.dullGauge) > 6));
   });
   elements.resultCount.textContent = `${filtered.length} ${filtered.length === 1 ? "bit" : "bits"} shown`;
-  if (filtered.length <= PREVIEW_LIMIT) state.showAll = false;
-  const visible = state.showAll ? filtered : filtered.slice(0, PREVIEW_LIMIT);
-  elements.showAll.hidden = filtered.length <= PREVIEW_LIMIT;
-  elements.showAll.textContent = state.showAll ? "Show fewer bits" : `See all bits (${filtered.length})`;
-  elements.showAll.setAttribute("aria-expanded", String(state.showAll));
+  const activeSearch = Boolean(query || rig || type || size || condition);
+  elements.results.hidden = !isAllBitsPage && !activeSearch;
 
   if (!filtered.length) {
     const message = state.records.length
@@ -159,7 +237,7 @@ function render() {
     return;
   }
 
-  elements.body.innerHTML = visible.map((record) => `
+  elements.body.innerHTML = filtered.map((record) => `
     <tr>
       <td class="mobile-card">${mobileRecordMarkup(record)}</td>
       <td class="desktop-cell bit-id">${escapeHtml(record.bitId || "ID not recorded")}</td>
@@ -168,7 +246,7 @@ function render() {
       <td class="desktop-cell">${conditionMarkup(record.dullGauge)}</td>
       <td class="desktop-cell">${escapeHtml(record.bitGrading || "Not recorded")}</td>
       <td class="desktop-cell">${escapeHtml(record.rig || "Not recorded")}</td>
-      <td class="desktop-cell">${escapeHtml([record.takenBy, record.takenByDesignation].filter(Boolean).join(" — ") || "Not recorded")}</td>
+      <td class="desktop-cell">${escapeHtml(record.employeeCpf || "Not recorded")}</td>
       <td class="desktop-cell">${escapeHtml(formatNumber(record.cumulativeBitRun))}</td>
       <td class="desktop-cell"><div class="run-history">${record.runs.length
         ? record.runs.map(runMarkup).join("")
@@ -212,7 +290,7 @@ function setRecords(bits, runs) {
       run.cumulativeBitRun = cumulativeBitRun;
     }
 
-    const latestGrading = bitRuns.slice().reverse().find((run) => run.bitGrading)?.bitGrading || "";
+    const latestGrading = row.bit_grading || bitRuns.slice().reverse().find((run) => run.bitGrading)?.bitGrading || "";
     return {
       id: row.id,
       bitId: row.bit_id || "",
@@ -221,9 +299,9 @@ function setRecords(bits, runs) {
       size: row.bit_size || "",
       dullGauge: row.dull_gauge || "Not recorded",
       bitGrading: latestGrading,
-      takenBy: row.taken_by || "",
-      takenByDesignation: row.taken_by_designation || "",
+      employeeCpf: row.employee_cpf || "",
       remarks: row.remarks || "",
+      createdAt: row.created_at,
       runs: bitRuns,
       cumulativeBitRun: hasBitRun ? cumulativeBitRun : null
     };
@@ -236,8 +314,10 @@ function setRecords(bits, runs) {
   updateSelectors();
   document.querySelector("#total-count").textContent = state.records.length;
   document.querySelector("#on-rig-count").textContent = state.records.filter((record) => record.rig).length;
-  document.querySelector("#alert-count").textContent = state.records.filter((record) => !/^ok$/i.test(record.dullGauge)).length;
+  document.querySelector("#alert-count").textContent = state.records.filter((record) => dullGaugeValue(record.dullGauge) > 6).length;
   document.querySelector("#rig-count").textContent = new Set(state.records.map((record) => record.rig).filter(Boolean)).size;
+  updateCharts();
+  renderRecentBit();
   render();
 }
 
@@ -259,7 +339,7 @@ async function loadInventory() {
     const [bitsResult, runsResult] = await Promise.all([
       supabase
         .from("drill_bits")
-        .select("id, bit_id, rig, bit_type, bit_size, dull_gauge, taken_by, taken_by_designation, remarks")
+        .select("id, bit_id, rig, bit_type, bit_size, dull_gauge, bit_grading, employee_cpf, remarks, created_at")
         .order("rig")
         .order("bit_type")
         .order("bit_id"),
@@ -304,9 +384,13 @@ document.querySelector("#clear-filters").addEventListener("click", () => {
 });
 
 elements.refresh.addEventListener("click", loadInventory);
-elements.showAll.addEventListener("click", () => {
-  state.showAll = !state.showAll;
-  render();
+elements.previous?.addEventListener("click", () => {
+  state.recentIndex -= 1;
+  renderRecentBit();
+});
+elements.next?.addEventListener("click", () => {
+  state.recentIndex += 1;
+  renderRecentBit();
 });
 
 const backToTop = document.querySelector("#back-to-top");

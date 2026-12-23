@@ -7,6 +7,8 @@
     <meta name="description" content="Read-only drilling bit inventory and rig location dashboard for ONGC Ankleshwar Asset.">
     <title>Drill Bit Tracker | ONGC Ankleshwar</title>
     <link rel="stylesheet" href="styles.css">
+    <script type="module" src="theme.js"></script>
+    <script type="module" src="help.js"></script>
     <script type="module" src="app.js"></script>
   </head>
   <body>
@@ -23,6 +25,9 @@
           <span class="live-dot" id="connection-dot"></span>
           <span id="connection-label">Connecting to inventory</span>
         </span>
+        <button class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">
+          <span aria-hidden="true">☾</span>
+        </button>
         <button class="refresh-button" id="refresh-button" type="button" aria-label="Refresh inventory">
           <span aria-hidden="true">↻</span>
           <span>Refresh</span>
@@ -42,6 +47,26 @@
 
       <section class="notice" id="data-notice" role="status" hidden></section>
 
+      <section class="analytics-grid" aria-label="Drill bit analytics">
+        <article class="analytics-card">
+          <div class="card-heading">
+            <h2>Dull gauge condition</h2>
+            <p>Fault = dull gauge greater than 6/16</p>
+          </div>
+          <div class="condition-chart-row">
+            <div class="donut-chart" id="condition-chart" role="img" aria-label="Condition chart"></div>
+            <ul class="chart-legend" id="condition-legend"></ul>
+          </div>
+        </article>
+        <article class="analytics-card">
+          <div class="card-heading">
+            <h2>Bits by rig</h2>
+            <p>Current inventory location</p>
+          </div>
+          <div class="rig-chart" id="rig-chart"></div>
+        </article>
+      </section>
+
       <section class="summary-grid" aria-label="Inventory summary">
         <article class="summary-card">
           <span class="summary-label">TOTAL BITS</span>
@@ -54,9 +79,9 @@
           <span class="summary-note">with a recorded location</span>
         </article>
         <article class="summary-card">
-          <span class="summary-label">DULL GAUGE ALERTS</span>
+          <span class="summary-label">DULL GAUGE FAULTS</span>
           <strong class="summary-value" id="alert-count">—</strong>
-          <span class="summary-note">marked for inspection</span>
+          <span class="summary-note">greater than 6/16</span>
         </article>
         <article class="summary-card">
           <span class="summary-label">RIGS</span>
@@ -65,7 +90,26 @@
         </article>
       </section>
 
-      <section class="inventory-panel" aria-labelledby="inventory-title">
+      <section class="recent-panel" aria-labelledby="recent-title">
+        <div class="panel-heading">
+          <div>
+            <h2 id="recent-title">Recently added</h2>
+            <p id="recent-position">Latest drill bit in the register</p>
+          </div>
+          <div class="carousel-controls">
+            <button class="secondary-button carousel-button" id="recent-previous" type="button" aria-label="Previous drill bit">←</button>
+            <button class="secondary-button carousel-button" id="recent-next" type="button" aria-label="Next drill bit">→</button>
+          </div>
+        </div>
+        <article class="recent-bit-card" id="recent-bit-card">
+          <p class="empty-state">Loading latest drill bit…</p>
+        </article>
+        <div class="inventory-actions">
+          <a class="primary-button" href="all-bits.html">Browse all drill bits</a>
+        </div>
+      </section>
+
+      <section class="inventory-panel search-results-panel" id="search-results-panel" aria-labelledby="inventory-title" hidden>
         <div class="panel-heading">
           <div>
             <h2 id="inventory-title">Bit register</h2>
@@ -101,8 +145,8 @@
             <span class="visually-hidden">Filter by dull gauge</span>
             <select id="condition-filter">
               <option value="">All conditions</option>
-              <option value="alert">Dull gauge marked</option>
-              <option value="ok">Dull gauge OK</option>
+              <option value="fault">Dull gauge fault (&gt;6/16)</option>
+              <option value="ok">Dull gauge OK (0–6/16)</option>
             </select>
           </label>
           <button class="clear-button" id="clear-filters" type="button">Clear filters</button>
@@ -118,7 +162,7 @@
                 <th scope="col">DULL GAUGE</th>
                 <th scope="col">BIT GRADING</th>
                 <th scope="col">CURRENT RIG</th>
-                <th scope="col">TAKEN BY</th>
+                <th scope="col">EMPLOYEE CPF</th>
                 <th scope="col">CUMULATIVE BIT RUN</th>
                 <th scope="col">RUN HISTORY</th>
               </tr>
@@ -128,12 +172,48 @@
             </tbody>
           </table>
         </div>
-        <div class="inventory-actions">
-          <button class="primary-button" id="show-all-button" type="button" aria-controls="inventory-body" aria-expanded="false" hidden>See all bits</button>
-        </div>
       </section>
     </main>
 
+    <div class="utility-actions">
+      <button class="utility-button" id="help-button" type="button" aria-haspopup="dialog" aria-controls="help-dialog">Help</button>
+    </div>
+    <dialog class="help-dialog" id="help-dialog" aria-labelledby="help-title">
+      <div class="help-dialog-heading">
+        <h2 id="help-title">Quick help</h2>
+        <button class="secondary-button" id="close-help-button" type="button" aria-label="Close help">Close</button>
+      </div>
+      <section>
+        <h3>Search and filters</h3>
+        <p>Search matches bit ID, rig, well, type, grading, and remarks. Combine it with rig, type, size, or dull-gauge filters; use Clear filters to reset. Results sort by rig, type, then bit ID.</p>
+      </section>
+      <section>
+        <h3>How to enter drill bit grading</h3>
+        <p>Use the 8-part IADC format, for example <strong>0-0-ER-C/N-X-IN-TD</strong>.</p>
+        <div class="help-table-wrap"><table class="help-grading-table">
+          <thead><tr><th>Column</th><th>Field</th><th>Format</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Inner cutting structure</td><td>0–8 (0 = no wear, 8 = total loss)</td></tr>
+            <tr><td>2</td><td>Outer cutting structure</td><td>0–8</td></tr>
+            <tr><td>3</td><td>Dull characteristic</td><td>Two-letter code (e.g., WT, ER, LC)</td></tr>
+            <tr><td>4</td><td>Location</td><td>N, M, G, A for cones; C, N, T, S, G for PDC</td></tr>
+            <tr><td>5</td><td>Bearing/Seal</td><td>0–8 or E/F/N; X for fixed cutter</td></tr>
+            <tr><td>6</td><td>Gauge</td><td>IN or number in 1/16ths of an inch</td></tr>
+            <tr><td>7</td><td>Other characteristics</td><td>Two-letter code</td></tr>
+            <tr><td>8</td><td>Reason pulled</td><td>Code (e.g., TD, FM, DP)</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+      <section>
+        <h3>Required and optional</h3>
+        <p>Rig, bit type, and size are required. Bit ID, employee CPF, grading, well ID, pull-out details, and remarks are optional. A run needs its run date/time and depth; hours and bit run are calculated.</p>
+      </section>
+      <section class="help-contact">
+        <h3>Need more help?</h3>
+        <p>Call the warehouse operator:</p>
+        <a href="tel:7850814341" aria-label="Call warehouse operator at 7850814341">Call 7850814341</a>
+      </section>
+    </dialog>
     <button class="back-to-top" id="back-to-top" type="button" aria-label="Return to top" title="Return to top">↑</button>
 
     <footer>
