@@ -123,6 +123,11 @@ h2 { margin: 0; font-size: 20px; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 .inventory-table { border: 1px solid var(--line); }
 body[data-page="all-bits"] .inventory-table { min-width: 980px; table-layout: fixed; }
+body[data-page="all-bits"] .inventory-table th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
 body[data-page="all-bits"] .inventory-table .run-history { min-width: 0; }
 body[data-page="all-bits"] .inventory-table .run-entry dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 body[data-page="all-bits"] .inventory-table th:nth-child(1) { width: 9%; }
