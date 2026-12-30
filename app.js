@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabase-config.js";
+import { calculateAverageRop, roundTo } from "./calculations.js";
 
 const REFRESH_INTERVAL_MS = 60 * 1000;
 const supabase = isSupabaseConfigured
@@ -42,9 +43,8 @@ function formatNumber(value) {
 function formatDate(value) {
   if (!value) return "—";
   return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit", month: "short", year: "numeric",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-  }).format(new Date(value));
+    day: "2-digit", month: "short", year: "numeric", timeZone: "UTC"
+  }).format(new Date(`${String(value).slice(0, 10)}T00:00:00Z`));
 }
 
 function conditionMarkup(value) {
@@ -108,6 +108,7 @@ function runMarkup(run, index) {
         <div><dt>WELL ID</dt><dd>${escapeHtml(run.wellId || "—")}</dd></div>
         <div><dt>BIT HOURS</dt><dd>${escapeHtml(formatNumber(run.bitHours))}</dd></div>
         <div><dt>BIT RUN</dt><dd>${escapeHtml(formatNumber(run.bitRun))}</dd></div>
+        <div><dt>AVERAGE ROP</dt><dd>${escapeHtml(formatNumber(calculateAverageRop(run.bitRun, run.bitHours)))}</dd></div>
         <div><dt>CUMULATIVE BIT RUN</dt><dd>${escapeHtml(formatNumber(run.cumulativeBitRun))}</dd></div>
       </dl>
     </article>`;
@@ -294,7 +295,7 @@ function setRecords(bits, runs) {
         run.cumulativeBitRun = hasBitRun ? cumulativeBitRun : null;
         continue;
       }
-      cumulativeBitRun += Number(run.bitRun);
+      cumulativeBitRun = roundTo(cumulativeBitRun + Number(run.bitRun));
       hasBitRun = true;
       run.cumulativeBitRun = cumulativeBitRun;
     }

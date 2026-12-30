@@ -129,7 +129,7 @@
             </div>
             <fieldset class="run-input-fieldset" id="initial-run-section">
               <legend>Initial run details <small>Optional</small></legend>
-              <p>Enter a run now, or add multiple runs later with Manage runs. Bit hours and bit run are calculated from the timestamps and depths.</p>
+              <p>Enter a run now, or add multiple runs later with Manage runs. Enter bit hours manually; bit run and average ROP are calculated.</p>
               <div class="form-grid">
                 <label class="form-field">
                   <span>Well ID <small>Optional</small></span>
@@ -140,24 +140,28 @@
                   <input id="initial-run-depth" name="initial-run-depth" type="number" min="0" step="0.01" inputmode="decimal">
                 </label>
                 <label class="form-field">
-                  <span>Run date and time <small>Local time</small></span>
-                  <input id="initial-run-date" name="initial-run-date" type="datetime-local">
+                  <span>Run date</span>
+                  <input id="initial-run-date" name="initial-run-date" type="date">
                 </label>
                 <label class="form-field">
                   <span>Pull out depth <small>Optional until the run ends</small></span>
                   <input id="initial-pull-out-depth" name="initial-pull-out-depth" type="number" min="0" step="0.01" inputmode="decimal">
                 </label>
                 <label class="form-field">
-                  <span>Pull out date and time <small>Optional until the run ends · Local time</small></span>
-                  <input id="initial-pull-out-date" name="initial-pull-out-date" type="datetime-local">
+                  <span>Pull out date <small>Optional until the run ends</small></span>
+                  <input id="initial-pull-out-date" name="initial-pull-out-date" type="date">
                 </label>
                 <label class="form-field">
-                  <span>Bit hours <small>Calculated from timestamps</small></span>
-                  <output id="initial-bit-hours" class="calculated-field">—</output>
+                  <span>Bit hours <small>Enter manually</small></span>
+                  <input id="initial-bit-hours" name="initial-bit-hours" type="number" min="0" step="0.01" inputmode="decimal">
                 </label>
                 <label class="form-field">
                   <span>Bit run <small>Pull out depth − run depth</small></span>
                   <output id="initial-bit-run" class="calculated-field">—</output>
+                </label>
+                <label class="form-field">
+                  <span>Average ROP <small>Bit run ÷ bit hours</small></span>
+                  <output id="initial-average-rop" class="calculated-field">—</output>
                 </label>
               </div>
             </fieldset>
@@ -218,8 +222,8 @@
                 <input id="well-id" name="well-id" type="text" maxlength="120">
               </label>
               <label class="form-field">
-                <span>Run date and time <small>Local time</small></span>
-                <input id="run-date" name="run-date" type="datetime-local" required>
+                <span>Run date</span>
+                <input id="run-date" name="run-date" type="date" required>
               </label>
               <label class="form-field">
                 <span>Run depth</span>
@@ -230,8 +234,12 @@
                 <input id="pull-out-depth" name="pull-out-depth" type="number" min="0" step="0.01" inputmode="decimal">
               </label>
               <label class="form-field">
-                <span>Pull out date and time <small>Optional until the run ends · Local time</small></span>
-                <input id="pull-out-date" name="pull-out-date" type="datetime-local">
+                <span>Pull out date <small>Optional until the run ends</small></span>
+                <input id="pull-out-date" name="pull-out-date" type="date">
+              </label>
+              <label class="form-field">
+                <span>Bit hours <small>Enter manually</small></span>
+                <input id="run-bit-hours" name="bit-hours" type="number" min="0" step="0.01" inputmode="decimal">
               </label>
             </div>
             <div class="form-actions">
@@ -252,12 +260,13 @@
                   <th scope="col">WELL ID</th>
                   <th scope="col">BIT HOURS</th>
                   <th scope="col">BIT RUN</th>
+                  <th scope="col">AVERAGE ROP</th>
                   <th scope="col">CUMULATIVE BIT RUN</th>
                   <th scope="col">ACTIONS</th>
                 </tr>
               </thead>
               <tbody id="admin-runs-body">
-                <tr><td class="empty-state" colspan="10">No run records for this bit.</td></tr>
+                <tr><td class="empty-state" colspan="11">No run records for this bit.</td></tr>
               </tbody>
             </table>
           </div>
@@ -267,7 +276,7 @@
 
     <footer>
       <span>ONGC ANKLESHWAR ASSET <span class="footer-divider">/</span> ADMINISTRATION</span>
-      <span>Inventory changes are recorded in the secured database.</span>
+      <span>Made with <a class="made-with-heart" href="https://github.com/HaloG3" target="_blank" rel="noopener noreferrer" aria-label="HaloG3 on GitHub">❤️</a> in India</span>
     </footer>
   </body>
 </html>

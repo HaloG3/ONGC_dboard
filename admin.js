@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabase-config.js";
+import { calculateAverageRop, calculateBitRun, roundTo } from "./calculations.js";
 
 const supabase = isSupabaseConfigured
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
@@ -26,6 +27,7 @@ const elements = {
   initialPullOutDepth: document.querySelector("#initial-pull-out-depth"),
   initialBitHours: document.querySelector("#initial-bit-hours"),
   initialBitRun: document.querySelector("#initial-bit-run"),
+  initialAverageRop: document.querySelector("#initial-average-rop"),
   bitId: document.querySelector("#bit-id"),
   rig: document.querySelector("#rig"),
   type: document.querySelector("#bit-type"),
@@ -52,6 +54,7 @@ const elements = {
   runDepth: document.querySelector("#run-depth"),
   pullOutDate: document.querySelector("#pull-out-date"),
   pullOutDepth: document.querySelector("#pull-out-depth"),
+  runBitHours: document.querySelector("#run-bit-hours"),
   saveRunButton: document.querySelector("#save-run-button"),
   cancelRunEdit: document.querySelector("#cancel-run-edit"),
   runFormMessage: document.querySelector("#run-form-message"),
@@ -95,15 +98,12 @@ function formatNumber(value) {
 function formatDate(value) {
   if (!value) return "—";
   return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit", month: "short", year: "numeric",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-  }).format(new Date(value));
+    day: "2-digit", month: "short", year: "numeric", timeZone: "UTC"
+  }).format(new Date(`${String(value).slice(0, 10)}T00:00:00Z`));
 }
 
-function toDatetimeLocal(value) {
-  if (!value) return "";
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+function toDateInput(value) {
+  return value ? String(value).slice(0, 10) : "";
 }
 
 function renderRecords() {
@@ -150,14 +150,14 @@ function renderRuns() {
     const row = document.createElement("tr");
     const cell = appendCell(row, "No run records for this bit.");
     cell.className = "empty-state";
-    cell.colSpan = 10;
+    cell.colSpan = 11;
     elements.runsBody.append(row);
     return;
   }
 
   let cumulative = 0;
   for (const run of runs) {
-    if (run.bit_run != null) cumulative += Number(run.bit_run);
+    if (run.bit_run != null) cumulative = roundTo(cumulative + Number(run.bit_run));
     const row = document.createElement("tr");
     appendCell(row, run.bit_grading, "BIT GRADING");
     appendCell(row, formatDate(run.run_date), "RUN DATE");
@@ -167,7 +167,8 @@ function renderRuns() {
     appendCell(row, run.well_id, "WELL ID");
     appendCell(row, run.bit_hours == null ? "—" : formatNumber(run.bit_hours), "BIT HOURS");
     appendCell(row, formatNumber(run.bit_run), "BIT RUN");
-    appendCell(row, formatNumber(cumulative), "CUMULATIVE BIT RUN");
+    appendCell(row, formatNumber(calculateAverageRop(run.bit_run, run.bit_hours)), "AVERAGE ROP");
+    appendCell(row, formatNumber(roundTo(cumulative)), "CUMULATIVE BIT RUN");
     const actions = document.createElement("td");
     actions.className = "admin-actions";
     actions.dataset.label = "ACTIONS";
@@ -264,42 +265,43 @@ function hasInitialRunDetails() {
     elements.initialRunDate.value,
     elements.initialRunDepth.value,
     elements.initialPullOutDate.value,
-    elements.initialPullOutDepth.value
+    elements.initialPullOutDepth.value,
+    elements.initialBitHours.value
   ].some((value) => value.trim() !== "");
 }
 
 function updateInitialRunPreview() {
   const hasRunDetails = hasInitialRunDetails();
   elements.initialRunDate.setCustomValidity(
-    hasRunDetails && !elements.initialRunDate.value ? "Enter a run date and time." : ""
+    hasRunDetails && !elements.initialRunDate.value ? "Enter a run date." : ""
   );
   elements.initialRunDepth.setCustomValidity(
     hasRunDetails && elements.initialRunDepth.value === "" ? "Enter the run depth." : ""
   );
+  elements.initialPullOutDate.setCustomValidity(
+    elements.initialRunDate.value &&
+      elements.initialPullOutDate.value < elements.initialRunDate.value
+      ? "Pull out date must be on or after the run date."
+      : ""
+  );
+  elements.initialPullOutDepth.setCustomValidity(
+    elements.initialRunDepth.value !== "" &&
+      elements.initialPullOutDepth.value !== "" &&
+      Number(elements.initialPullOutDepth.value) < Number(elements.initialRunDepth.value)
+      ? "Pull out depth must be at least the run depth."
+      : ""
+  );
 
-  const runDate = elements.initialRunDate.value
-    ? new Date(elements.initialRunDate.value).getTime()
-    : null;
-  const pullOutDate = elements.initialPullOutDate.value
-    ? new Date(elements.initialPullOutDate.value).getTime()
-    : null;
-  if (runDate != null && pullOutDate != null) {
-    const hours = (pullOutDate - runDate) / 3_600_000;
-    elements.initialBitHours.textContent = hours < 0
-      ? "Check timestamps"
-      : formatNumber(Math.round(hours * 100) / 100);
-  } else {
-    elements.initialBitHours.textContent = hasRunDetails ? "Pending pull-out" : "—";
-  }
-
-  const runDepth = elements.initialRunDepth.value;
-  const pullOutDepth = elements.initialPullOutDepth.value;
-  if (runDepth !== "" && pullOutDepth !== "") {
-    const bitRun = Number(pullOutDepth) - Number(runDepth);
-    elements.initialBitRun.textContent = bitRun < 0 ? "Check depths" : formatNumber(bitRun);
-  } else {
-    elements.initialBitRun.textContent = hasRunDetails ? "Pending pull-out depth" : "—";
-  }
+  const bitRun = calculateBitRun(
+    elements.initialRunDepth.value,
+    elements.initialPullOutDepth.value
+  );
+  const invalidBitRun = bitRun != null && bitRun < 0;
+  elements.initialBitRun.textContent = invalidBitRun
+    ? "Check depths"
+    : bitRun == null ? "—" : formatNumber(bitRun);
+  const averageRop = invalidBitRun ? null : calculateAverageRop(bitRun, elements.initialBitHours.value);
+  elements.initialAverageRop.textContent = averageRop == null ? "—" : formatNumber(averageRop);
 }
 
 function getFormRecord() {
@@ -315,29 +317,30 @@ function getFormRecord() {
   };
 }
 
-function getInitialRunRecord(bitId) {
+function getInitialRunRecord() {
   return {
-    drill_bit_id: bitId,
     bit_grading: elements.bitGradingMaster.value.trim() || null,
     well_id: elements.initialWellId.value.trim() || null,
-    run_date: new Date(elements.initialRunDate.value).toISOString(),
+    run_date: elements.initialRunDate.value,
     run_depth: Number(elements.initialRunDepth.value),
-    pull_out_date: elements.initialPullOutDate.value
-      ? new Date(elements.initialPullOutDate.value).toISOString()
-      : null,
+    pull_out_date: elements.initialPullOutDate.value || null,
     pull_out_depth: elements.initialPullOutDepth.value === ""
       ? null
-      : Number(elements.initialPullOutDepth.value)
+      : Number(elements.initialPullOutDepth.value),
+    bit_hours: elements.initialBitHours.value === ""
+      ? null
+      : Number(elements.initialBitHours.value)
   };
 }
 
 function fillRunFormFromRecord(run) {
   elements.bitGrading.value = run.bit_grading || "";
   elements.wellId.value = run.well_id || "";
-  elements.runDate.value = toDatetimeLocal(run.run_date);
+  elements.runDate.value = toDateInput(run.run_date);
   elements.runDepth.value = run.run_depth;
-  elements.pullOutDate.value = toDatetimeLocal(run.pull_out_date);
+  elements.pullOutDate.value = toDateInput(run.pull_out_date);
   elements.pullOutDepth.value = run.pull_out_depth ?? "";
+  elements.runBitHours.value = run.bit_hours ?? "";
 }
 
 async function saveRecord(event) {
@@ -362,34 +365,13 @@ async function saveRecord(event) {
       return;
     }
 
-    const { data: bit, error: bitError } = await supabase
-      .from("drill_bits")
-      .insert(getFormRecord())
-      .select("id")
-      .single();
-    if (bitError) throw bitError;
-
     const hasRunDetails = hasInitialRunDetails();
-    const initialRun = hasRunDetails ? getInitialRunRecord(bit.id) : null;
-    if (initialRun) {
-      const { error: runError } = await supabase.from("drill_bit_runs").insert(initialRun);
-      if (runError) {
-        resetEditor();
-        await loadRecords();
-        const savedBit = state.bits.find((record) => record.id === bit.id);
-        if (savedBit) {
-          openRunManager(savedBit);
-          fillRunFormFromRecord(initialRun);
-          showMessage(
-            elements.runFormMessage,
-            `Bit saved, but its initial run was not saved: ${runError.message}. Review the prefilled details and try again.`
-          );
-        } else {
-          showMessage(elements.workspaceMessage, `Bit saved, but its initial run was not saved: ${runError.message}`);
-        }
-        return;
-      }
-    }
+    const initialRun = hasRunDetails ? getInitialRunRecord() : null;
+    const { error } = await supabase.rpc("create_drill_bit_with_initial_run", {
+      p_bit: getFormRecord(),
+      p_initial_run: initialRun
+    });
+    if (error) throw error;
 
     resetEditor();
     showMessage(elements.formMessage, initialRun ? "Bit and initial run added." : "Bit added.", "success");
@@ -428,10 +410,11 @@ function beginRunEdit(run) {
   elements.runRecordId.value = run.id;
   elements.bitGrading.value = run.bit_grading || "";
   elements.wellId.value = run.well_id || "";
-  elements.runDate.value = toDatetimeLocal(run.run_date);
+  elements.runDate.value = toDateInput(run.run_date);
   elements.runDepth.value = run.run_depth ?? "";
-  elements.pullOutDate.value = toDatetimeLocal(run.pull_out_date);
+  elements.pullOutDate.value = toDateInput(run.pull_out_date);
   elements.pullOutDepth.value = run.pull_out_depth ?? "";
+  elements.runBitHours.value = run.bit_hours ?? "";
   elements.saveRunButton.textContent = "Save run changes";
   elements.cancelRunEdit.hidden = false;
   showMessage(elements.runFormMessage, "");
@@ -445,16 +428,30 @@ function getRunRecord() {
     drill_bit_id: state.selectedBit.id,
     bit_grading: elements.bitGrading.value.trim() || null,
     well_id: elements.wellId.value.trim() || null,
-    run_date: new Date(elements.runDate.value).toISOString(),
+    run_date: elements.runDate.value,
     run_depth: Number(elements.runDepth.value),
-    pull_out_date: pullOutDate ? new Date(pullOutDate).toISOString() : null,
-    pull_out_depth: pullOutDepth === "" ? null : Number(pullOutDepth)
+    pull_out_date: pullOutDate || null,
+    pull_out_depth: pullOutDepth === "" ? null : Number(pullOutDepth),
+    bit_hours: elements.runBitHours.value === "" ? null : Number(elements.runBitHours.value)
   };
 }
 
 async function saveRun(event) {
   event.preventDefault();
-  if (!state.selectedBit || !elements.runForm.reportValidity()) return;
+  if (!state.selectedBit) return;
+  elements.pullOutDate.setCustomValidity(
+    elements.runDate.value && elements.pullOutDate.value < elements.runDate.value
+      ? "Pull out date must be on or after the run date."
+      : ""
+  );
+  elements.pullOutDepth.setCustomValidity(
+    elements.runDepth.value !== "" &&
+      elements.pullOutDepth.value !== "" &&
+      Number(elements.pullOutDepth.value) < Number(elements.runDepth.value)
+      ? "Pull out depth must be at least the run depth."
+      : ""
+  );
+  if (!elements.runForm.reportValidity()) return;
   elements.saveRunButton.disabled = true;
   showMessage(elements.runFormMessage, "");
 
@@ -548,7 +545,8 @@ for (const input of [
   elements.initialRunDate,
   elements.initialRunDepth,
   elements.initialPullOutDate,
-  elements.initialPullOutDepth
+  elements.initialPullOutDepth,
+  elements.initialBitHours
 ]) {
   input.addEventListener("input", updateInitialRunPreview);
   input.addEventListener("change", updateInitialRunPreview);
